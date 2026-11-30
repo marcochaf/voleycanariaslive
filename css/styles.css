@@ -36,7 +36,10 @@ button { font: inherit; color: inherit; }
 .brand b { color: var(--accent); }
 
 .container { width: 100%; max-width: 960px; margin: 0 auto; padding: 16px; flex: 1; }
-.credits { text-align: center; color: var(--muted); font-size: 12px; padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px); }
+.credits { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px); }
+.credits p { margin: 0 0 6px; }
+.credits p:last-child { margin-bottom: 0; }
+.credits a { color: var(--accent2); }
 
 .card { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--line); border-radius: var(--radius); }
 
