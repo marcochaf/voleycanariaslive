@@ -1,12 +1,31 @@
 // Cliente mínimo de la API pública de Clupik/Leverade (JSON:API, CORS abierto, sin autenticación).
 // Nota: el detalle /matches/{id} exige login, pero el listado /matches?filter=id:{id} es público.
+// Las consultas van por nuestro Worker (/api/…), que las comparte entre usuarios con caché;
+// si el Worker falla (p. ej. cupo diario del plan gratuito agotado) se consulta la API directamente.
 
 export const API = 'https://api.leverade.com';
+const PROXY = '/api';
+const PROXY_RETRY_MS = 10 * 60 * 1000;
+let proxyDownUntil = 0;
 export const MANAGER_ID = '288589'; // Federación Canaria de Voleibol
 export const TZ = 'Atlantic/Canary';
 
 async function get(path, { signal } = {}) {
-  const res = await fetch(API + path, { signal, cache: 'no-store' });
+  // Sin cache: 'no-store': el Worker marca cada respuesta con max-age igual a su TTL,
+  // así que la caché del navegador nunca devuelve datos más viejos que eso
+  let res = null;
+  if (Date.now() >= proxyDownUntil) {
+    try {
+      res = await fetch(PROXY + path, { signal });
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+    }
+    if (!res || res.status === 429 || res.status >= 500) {
+      proxyDownUntil = Date.now() + PROXY_RETRY_MS;
+      res = null;
+    }
+  }
+  res ||= await fetch(API + path, { signal });
   if (!res.ok) throw new Error(`API ${res.status}`);
   return res.json();
 }

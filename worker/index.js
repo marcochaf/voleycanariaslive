@@ -1,7 +1,7 @@
 // Worker de Cloudflare: sirve la web estática (binding ASSETS) y, en las páginas con URL propia,
 // inserta en el HTML el título, la descripción, la URL canónica, Open Graph y datos estructurados
 // para que buscadores y redes sociales vean cada página sin ejecutar JavaScript.
-// También genera /sitemap.xml y /robots.txt.
+// También genera /sitemap.xml y /robots.txt, y hace de intermediario con caché para la API (/api/*).
 import { SITE_NAME, calendarPath, standingsPath, matchPath, parsePath, roundLabel, titles } from '../js/urls.js';
 
 const API = 'https://api.leverade.com';
@@ -9,6 +9,8 @@ const MANAGER_ID = '288589'; // Federación Canaria de Voleibol
 const TZ = 'Atlantic/Canary';
 const API_CACHE_S = 120;
 const SITEMAP_CACHE_S = 6 * 3600;
+// Nos identificamos ante Clupik/Leverade en todas las consultas
+const UA = 'VoleyCanariasLive/1.0 (+https://voleycanariaslive.stream)';
 
 export default {
   async fetch(request, env, ctx) {
@@ -19,6 +21,7 @@ export default {
     // Las páginas estáticas (/, …) llevan noindex desde _headers: hay que quitarlo de allí al reactivar.
     const indexable = url.origin === site && env.ALLOW_INDEXING !== 'false';
 
+    if (url.pathname.startsWith('/api/')) return apiProxy(request, url, ctx);
     if (url.pathname === '/robots.txt') return robots(site, indexable);
     if (url.pathname === '/sitemap.xml') return sitemap(request, site, ctx);
 
@@ -157,6 +160,56 @@ async function standingsMeta(id) {
   };
 }
 
+// ---------- intermediario de la API (/api/*) ----------
+// Todos los usuarios comparten la misma respuesta mientras dura su TTL, así que a Clupik le llega
+// como mucho una consulta por TTL y centro de datos de Cloudflare, haya los usuarios que haya.
+// Nota: caches.default solo funciona en el dominio propio (en workers.dev y en local siempre es MISS).
+const API_PATHS = /^\/(tournaments|groups|rounds|matches)$|^\/groups\/\d+\/standings$/;
+
+/** Segundos que se reutiliza cada consulta (ver las funciones de js/api.js) */
+function apiTtl(path, search) {
+  const q = decodeURIComponent(search);
+  if (path === '/matches') {
+    if (/filter=id:/.test(q)) return 4;                 // un partido (marcador en directo)
+    if (/date[<>]|round\.id:/.test(q)) return 15;       // partidos de una jornada o de un día
+    return 300;                                         // partidos de un grupo (fechas de jornadas, escudos)
+  }
+  if (path.endsWith('/standings')) return 60;           // clasificación
+  return 3600;                                          // competiciones, grupos y jornadas
+}
+
+async function apiProxy(request, url, ctx) {
+  const path = url.pathname.slice(4); // quita "/api"
+  if (request.method !== 'GET' || !API_PATHS.test(path)) return new Response('Not found', { status: 404 });
+
+  const ttl = apiTtl(path, url.search);
+  const cache = caches.default;
+  const key = new Request(url.toString());
+  let res = await cache.match(key);
+  let hit = !!res;
+  if (!res) {
+    let upstream;
+    try {
+      upstream = await fetch(API + path + url.search, { headers: { Accept: 'application/vnd.api+json', 'User-Agent': UA } });
+    } catch {
+      return new Response('Bad gateway', { status: 502 });
+    }
+    if (!upstream.ok) {
+      // Errores sin caché: el navegador decidirá si reintenta directo
+      return new Response(upstream.body, { status: upstream.status, headers: { 'Content-Type': upstream.headers.get('Content-Type') || 'text/plain', 'Cache-Control': 'no-store' } });
+    }
+    // El cuerpo pasa tal cual, sin parsear (el plan gratuito da 10 ms de CPU por petición)
+    res = new Response(upstream.body, {
+      headers: { 'Content-Type': upstream.headers.get('Content-Type') || 'application/vnd.api+json', 'Cache-Control': `public, max-age=${ttl}` },
+    });
+    ctx.waitUntil(cache.put(key, res.clone()));
+  }
+  const out = new Response(res.body, res);
+  out.headers.set('X-Cache', hit ? 'HIT' : 'MISS');
+  out.headers.set('X-Robots-Tag', 'noindex');
+  return out;
+}
+
 // ---------- sitemap y robots ----------
 function robots(site, indexable) {
   const body = indexable ? `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n';
@@ -201,7 +254,7 @@ async function sitemap(request, site, ctx) {
 // ---------- utilidades ----------
 async function api(path) {
   // Sin Accept de JSON:API la API responde 415
-  const res = await fetch(API + path, { headers: { Accept: 'application/vnd.api+json' }, cf: { cacheTtl: API_CACHE_S, cacheEverything: true } });
+  const res = await fetch(API + path, { headers: { Accept: 'application/vnd.api+json', 'User-Agent': UA }, cf: { cacheTtl: API_CACHE_S, cacheEverything: true } });
   if (!res.ok) throw new Error(`API ${res.status}`);
   return res.json();
 }

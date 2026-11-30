@@ -11,7 +11,7 @@
     // Cualquier ruta sin fichero (/calendario/…, /partido/…) devuelve index.html y la app la interpreta
     "not_found_handling": "single-page-application",
     // Solo estas rutas pasan por el Worker; el resto se sirve directamente
-    "run_worker_first": ["/calendario/*", "/clasificacion/*", "/partido/*", "/sitemap.xml", "/robots.txt"]
+    "run_worker_first": ["/api/*", "/calendario/*", "/clasificacion/*", "/partido/*", "/sitemap.xml", "/robots.txt"]
   },
   "vars": {
     // Dominio que se indexa; en workers.dev y en las previews se responde con noindex

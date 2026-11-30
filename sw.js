@@ -1,5 +1,5 @@
 // Service worker: app shell en caché (offline), datos de la API siempre de red.
-const VERSION = 'vcl-v17';
+const VERSION = 'vcl-v18';
 const SHELL = [
   './',
   './index.html',
@@ -30,7 +30,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
 
   // Marcadores: nunca de caché
-  if (url.hostname === 'api.leverade.com') return;
+  if (url.hostname === 'api.leverade.com' || (url.origin === location.origin && url.pathname.startsWith('/api/'))) return;
 
   // Escudos de equipos: cache-first
   if (url.hostname === 'cdn.leverade.com') {

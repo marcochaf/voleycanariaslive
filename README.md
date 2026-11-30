@@ -3,13 +3,13 @@
 PWA that shows **live scoreboards** for Federación Canaria de Voleibol matches (data from Clupik/Leverade).
 
 ## How it works
-- Uses the public **Leverade/Clupik** JSON:API (`https://api.leverade.com`, no authentication, CORS open). No scraping: fcanvb.es has an anti-bot check, and the API already exposes everything needed.
+- Uses the public **Leverade/Clupik** JSON:API (`https://api.leverade.com`, no authentication, CORS open). No scraping: fcanvb.es has an anti-bot check, and the API already exposes everything needed. The browser does not call it directly: requests go through our Worker (`/api/*`), which shares cached responses between all users (see below).
 - Flow: **Category → Competition → Group → Matchday** → **scoreboard**.
   - The default matchday is today's; otherwise the next one; otherwise the last one played. ‹ › or the dropdown to switch.
   - Rounds have no date in the API: their date range is worked out from their matches. Matches without an assigned time come back as `00:00` and are shown as "Horario por definir".
 - **Clasificación** tab for the group (points, matches won and lost, sets and points for and against). 
 - **Venue** of the match (name and city), linked to Google Maps.
-- Scoreboard: refreshes every 8 s while the match is live (pauses with the tab in the background), current set in large digits, set-by-set table, sets won, animation on each point, full screen (TV mode), keeps the screen on (Wake Lock) and lets you share the link.
+- Scoreboard: refreshes every 5 s while the match is live (pauses with the tab in the background), current set in large digits, set-by-set table, sets won, animation on each point, full screen (TV mode), keeps the screen on (Wake Lock) and lets you share the link.
 - The selection is remembered in `localStorage`.
 
 ## Endpoints used
@@ -40,6 +40,18 @@ Deployed as a Worker with static assets (`wrangler.jsonc`):
 - Any path without a file returns `index.html` (`not_found_handling: single-page-application`).
 - `worker/index.js` runs first only for `/calendario/*`, `/clasificacion/*`, `/partido/*`, `/sitemap.xml` and `/robots.txt`. It injects `<title>`, description, canonical, Open Graph and (for matches) `SportsEvent` JSON-LD into the HTML, and builds the sitemap from the competitions in progress (cached 6 h).
 - Only `SITE_URL` (`https://voleycanariaslive.stream`) is indexable: on workers.dev and preview URLs, `robots.txt` disallows everything and pages carry `X-Robots-Tag: noindex`.
+- **API proxy (`/api/*`)**: forwards whitelisted `GET` requests (`/tournaments`, `/groups`, `/rounds`, `/matches`, `/groups/<id>/standings`) to `api.leverade.com`, identifying itself with a `VoleyCanariasLive/1.0` User-Agent, and caches each response in Cloudflare's cache so Clupik gets at most one request per TTL per Cloudflare data centre, however many users there are. Nothing runs when nobody is watching.
+
+  | Request | TTL |
+  |---|---|
+  | One match (`/matches?filter=id:…`, live scoreboard) | 4 s |
+  | Matches of a round or a day | 15 s |
+  | Group standings | 60 s |
+  | Matches of a group (round dates, crests) | 5 min |
+  | Competitions, groups, rounds | 1 h |
+
+  Responses carry `X-Cache: HIT|MISS`. The cache only works on the custom domain (always `MISS` on workers.dev, previews and `wrangler dev`).
+- **Free plan budget**: every `/api` request counts towards the 100,000 Worker requests/day, even when served from cache. A live viewer polls every 5 s (12/min), so the daily budget is roughly 8,300 viewer-minutes of live scoreboard. If the Worker fails (quota exhausted, 429/5xx or network error), `js/api.js` falls back to calling `api.leverade.com` directly for 10 minutes before trying the Worker again.
 - While `ALLOW_INDEXING` is `"false"` (current setting), the main domain is blocked too: `robots.txt` disallows everything and every page carries `X-Robots-Tag: noindex` (Worker pages from the Worker, static ones from the `/*` rule in `_headers`). To let search engines in, set it to `"true"` **and** remove that rule from `_headers`.
 
 ## Running locally
