@@ -163,6 +163,7 @@ button { font: inherit; color: inherit; }
   .sb-score .sep { grid-area: sep; align-self: center; font-size: clamp(40px, 12vw, 72px); }
   .sb-time { grid-row: 2; grid-column: 1 / -1; text-align: center; font-size: clamp(44px, 16vw, 80px); }
   .sb-label { grid-area: label; text-align: center; margin-top: 0; }
+  .sb-center > .sb-venue { grid-row: 4; grid-column: 1 / -1; margin-top: 0; text-align: center; }
 }
 @keyframes bump { 0% { transform: scale(1.35); color: var(--accent); } 100% { transform: scale(1); } }
 
@@ -178,6 +179,8 @@ button { font: inherit; color: inherit; }
 
 .sb-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; margin-top: 20px; color: var(--muted); font-size: 13px; position: relative; }
 .sb-foot a { color: var(--accent2); }
+/* Por jugar, el pie queda sin contenido visible: que no deje hueco */
+.status-scheduled .sb-foot { margin-top: 0; }
 /* Oculto de momento (se mantiene en el HTML por si se recupera) */
 .sb-updated { display: none; align-items: center; gap: 6px; }
 .status-live .sb-updated { color: var(--live); }
@@ -199,8 +202,10 @@ button { font: inherit; color: inherit; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: #0b1530; }
 
 /* ---------- pabellón ---------- */
-.sb-foot a.sb-venue { color: var(--muted); font-size: 12px; text-decoration: none; overflow-wrap: break-word; }
-.sb-foot a.sb-venue:hover { color: var(--text); text-decoration: underline; }
+a.sb-venue { color: var(--muted); font-size: 12px; text-decoration: none; overflow-wrap: break-word; }
+a.sb-venue:hover { color: var(--text); text-decoration: underline; }
+/* Partido por jugar: pabellón bajo "Horario por definir"/fecha, sin ensanchar la columna central */
+.sb-center > .sb-venue { display: block; max-width: 30ch; margin: 8px auto 0; }
 
 /* ---------- clasificación ---------- */
 .standings-wrap { display: block; }

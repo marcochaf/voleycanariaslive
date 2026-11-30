@@ -381,8 +381,10 @@ function paintScoreboard(m, prev) {
   // Puntos grandes: set en juego si hay directo; si no, sets ganados
   const bigHome = live && cur ? cur.home ?? 0 : m.setsHome;
   const bigAway = live && cur ? cur.away ?? 0 : m.setsAway;
-  const bigLabel = live && cur ? esc(cur.name) : m.status === 'finished' ? 'Resultado final' : m.status === 'scheduled' ? (m.time ? `Comienza a las ${esc(m.time)}` : TBD) : STATUS_LABEL[m.status];
-  const showBig = m.status !== 'scheduled' && m.status !== 'postponed' && m.status !== 'canceled';
+  const scheduled = m.status === 'scheduled';
+  // Por jugar: arriba va la hora (o el día si no hay hora), así que la etiqueta pone el día o "Horario por definir"
+  const bigLabel = live && cur ? esc(cur.name) : m.status === 'finished' ? 'Resultado final' : scheduled ? (m.time ? esc(fmtDayLong(m.date)) : TBD) : STATUS_LABEL[m.status];
+  const showBig = !scheduled && m.status !== 'postponed' && m.status !== 'canceled';
 
   const setsRows = m.periods.filter((p) => (p.home || 0) + (p.away || 0) > 0 || (cur && p.id === cur.id));
   const now = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -417,6 +419,7 @@ function paintScoreboard(m, prev) {
           <span class="num" id="big-away">${bigAway}</span>
         </div>` : `<div class="sb-time${m.time ? '' : ' sm'}">${esc(m.time || fmtDay(m.date))}</div>`}
         <div class="sb-label">${bigLabel}</div>
+        ${scheduled && m.facility ? venueBlock(m.facility) : ''}
       </div>
 
       <div class="sb-team ${finishedWin === 'away' ? 'winner' : ''}">
@@ -436,8 +439,8 @@ function paintScoreboard(m, prev) {
     </table>` : ''}
 
     <footer class="sb-foot">
-      <span>📅 ${esc(fmtDayLong(m.date))} · ${m.time ? esc(m.time) : TBD}</span>
-      ${m.facility ? venueBlock(m.facility) : ''}
+      ${scheduled ? '' : `<span>📅 ${esc(fmtDayLong(m.date))} · ${m.time ? esc(m.time) : TBD}</span>
+      ${m.facility ? venueBlock(m.facility) : ''}`}
       <span class="sb-updated">${live ? '<i class="dot"></i> Actualizado ' + now : 'Actualizado ' + now}</span>
     </footer>
   </section>`;
