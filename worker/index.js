@@ -17,7 +17,8 @@ export default {
     // Solo el dominio principal se indexa: workers.dev y las previews no
     const indexable = url.origin === site;
 
-    if (url.pathname === '/robots.txt') return robots(site, indexable);
+    // ALLOW_INDEXING = "false" bloquea todo el rastreo, también en el dominio principal
+    if (url.pathname === '/robots.txt') return robots(site, indexable && env.ALLOW_INDEXING !== 'false');
     if (url.pathname === '/sitemap.xml') return sitemap(request, site, ctx);
 
     const p = parsePath(url.pathname);

@@ -40,6 +40,7 @@ Deployed as a Worker with static assets (`wrangler.jsonc`):
 - Any path without a file returns `index.html` (`not_found_handling: single-page-application`).
 - `worker/index.js` runs first only for `/calendario/*`, `/clasificacion/*`, `/partido/*`, `/sitemap.xml` and `/robots.txt`. It injects `<title>`, description, canonical, Open Graph and (for matches) `SportsEvent` JSON-LD into the HTML, and builds the sitemap from the competitions in progress (cached 6 h).
 - Only `SITE_URL` (`https://voleycanariaslive.stream`) is indexable: on workers.dev and preview URLs, `robots.txt` disallows everything and pages carry `X-Robots-Tag: noindex`.
+- While `ALLOW_INDEXING` is `"false"` (current setting), `robots.txt` disallows everything on the main domain too. Set it to `"true"` to let search engines in.
 
 ## Running locally
 ```bash
