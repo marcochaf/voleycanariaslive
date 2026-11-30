@@ -83,9 +83,17 @@ export async function fetchCategories(opts) {
   return [...cats.values()].sort((a, b) => a.order - b.order);
 }
 
+// Torneo si la fase o el nombre lo dicen (TORNEOS PRETEMPORADA, TORNEO APERTURA, CHALLENGE CUP, copa…) y las competiciones europeas (CEV).
+// El campo `type` de la API no sirve: indica el formato (todos contra todos o eliminatoria),
+// y muchos torneos se juegan en grupos todos contra todos.
+const TOURNAMENT_RE = /torneo|copa|\bcup\b|\bcev\b/i;
+
 export async function fetchGroups(tournamentId, opts) {
   const doc = await getAll(`/groups?filter=tournament.id:${tournamentId}&sort=order`, opts);
-  return doc.data.map((g) => ({ id: g.id, name: g.attributes.name, phase: g.attributes.group }));
+  return doc.data.map((g) => {
+    const { name, group: phase } = g.attributes;
+    return { id: g.id, name, phase, kind: TOURNAMENT_RE.test(`${phase || ''} ${name}`) ? 'tournament' : 'league' };
+  });
 }
 
 const MATCH_INCLUDE = 'teams,results,periods.results,facility,round.group.tournament';

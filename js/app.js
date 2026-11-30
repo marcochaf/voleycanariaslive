@@ -243,7 +243,12 @@ async function renderHome(opts = {}) {
       return;
     }
     const groups = groupsCache.get(tid);
-    $group.innerHTML = `<option value="">Elige grupo</option>` + groups.map((g) => `<option value="${g.id}">${esc(g.name)}${g.phase ? ' — ' + esc(g.phase) : ''}</option>`).join('');
+    // Ligas primero y después torneos; los títulos solo si la competición tiene de los dos
+    const opt = (g) => `<option value="${g.id}">${esc(g.name)}${g.phase ? ' — ' + esc(g.phase) : ''}</option>`;
+    const leagues = groups.filter((g) => g.kind === 'league'), tourneys = groups.filter((g) => g.kind === 'tournament');
+    $group.innerHTML = `<option value="">Elige grupo</option>` + (leagues.length && tourneys.length
+      ? `<optgroup label="Liga">${leagues.map(opt).join('')}</optgroup><optgroup label="Torneos">${tourneys.map(opt).join('')}</optgroup>`
+      : groups.map(opt).join(''));
     $group.disabled = false;
     $group.value = groups.some((g) => g.id === sel.groupId) ? sel.groupId : groups.length === 1 ? groups[0].id : '';
   };
