@@ -264,7 +264,6 @@ function normalizeMatch(m, rel) {
     tournament: tournament?.attributes.name || '',
     groupId: group?.id || null,
     facility: normalizeFacility(facility),
-    report: a.report || null,
     updatedAt: a.updated_at,
   };
 }

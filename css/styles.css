@@ -128,7 +128,7 @@ button { font: inherit; color: inherit; }
 
 .sb-main { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(8px, 3vw, 40px); margin: clamp(20px, 4vw, 40px) 0; position: relative; }
 .sb-team { display: grid; justify-items: center; gap: 10px; text-align: center; min-width: 0; }
-.sb-name { font-weight: 700; font-size: clamp(13px, 2.4vw, 24px); line-height: 1.2; overflow-wrap: anywhere; }
+.sb-name { font-weight: 700; font-size: clamp(13px, 2.4vw, 24px); line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
 .sb-team.winner .sb-name { color: var(--accent); }
 .sb-sets { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
 .sb-sets span { margin-left: 4px; font-weight: 700; color: var(--text); }
@@ -143,6 +143,27 @@ button { font: inherit; color: inherit; }
 .sb-label { margin-top: 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; font-size: clamp(11px, 1.6vw, 15px); }
 .status-live .sb-label { color: var(--live); }
 .num.bump { animation: bump .6s ease-out; }
+/* Móvil en vertical: cada nombre encima de su puntuación, a media pantalla por equipo
+   (.sb-center y .sb-score se "disuelven" para colocar sus hijos en la rejilla de .sb-main) */
+@media (max-width: 600px) and (orientation: portrait) {
+  .sb-main {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "home . away" "nh sep na" "label label label";
+    align-items: start; row-gap: 8px; column-gap: 12px;
+  }
+  .sb-center, .sb-score { display: contents; }
+  .sb-main > .sb-team:first-child { grid-area: home; }
+  .sb-main > .sb-team:last-child { grid-area: away; }
+  .sb-team { gap: 8px; }
+  .sb-name { font-size: clamp(15px, 4.4vw, 20px); }
+  .logo.xl { width: 72px; height: 72px; }
+  #big-home { grid-area: nh; }
+  #big-away { grid-area: na; }
+  .sb-score .num { justify-self: center; font-size: clamp(64px, 22vw, 120px); }
+  .sb-score .sep { grid-area: sep; align-self: center; font-size: clamp(40px, 12vw, 72px); }
+  .sb-time { grid-row: 2; grid-column: 1 / -1; text-align: center; font-size: clamp(44px, 16vw, 80px); }
+  .sb-label { grid-area: label; text-align: center; margin-top: 0; }
+}
 @keyframes bump { 0% { transform: scale(1.35); color: var(--accent); } 100% { transform: scale(1); } }
 
 .sb-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; position: relative; font-size: clamp(13px, 1.8vw, 17px); }
@@ -191,7 +212,6 @@ button { font: inherit; color: inherit; }
 
 /* ---------- clasificación ---------- */
 .standings-wrap { display: block; }
-#sb-standings { margin-top: 16px; }
 .standings { padding: 14px 6px 10px; }
 .st-title { margin: 0 10px 10px; font-size: 16px; }
 .st-title small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 6px; text-transform: uppercase; letter-spacing: .5px; }
@@ -206,8 +226,6 @@ button { font: inherit; color: inherit; }
 .st-table td.team > span { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .st-table .tname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-table .pts { font-weight: 800; color: var(--text); }
-.st-table tr.hl td { background: rgba(30, 136, 255, .14); }
-.st-table tr.hl .tname { font-weight: 700; color: #fff; }
 .logo.xs { width: 22px; height: 22px; }
 .logo-ph.xs { font-size: 9px; }
 .st-legend { color: var(--muted); font-size: 11px; margin: 10px 10px 0; }
@@ -218,7 +236,6 @@ button { font: inherit; color: inherit; }
 .fav-btn:hover { color: var(--text); }
 .fav-btn[aria-pressed="true"] { color: var(--accent); }
 .fav-btn:focus-visible { outline: 2px solid var(--accent2); border-radius: 4px; }
-/* Va después de .hl: si el favorito juega el partido abierto, gana el amarillo */
 .st-table tr.fav td { background: rgba(255, 204, 0, .2); }
 .st-table tr.fav td:first-child { box-shadow: inset 3px 0 var(--accent); }
 .st-table tr.fav .tname { font-weight: 700; color: #fff; }

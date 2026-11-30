@@ -342,7 +342,7 @@ async function requestWakeLock() {
 function releaseWakeLock() { wakeLock?.release?.().catch(() => {}); wakeLock = null; }
 
 async function renderScoreboard(id) {
-  $view.innerHTML = `<div id="sb-wrap"><div class="loading"><span class="spinner"></span>Cargando marcador…</div></div><div id="sb-standings"></div>`;
+  $view.innerHTML = `<div id="sb-wrap"><div class="loading"><span class="spinner"></span>Cargando marcador…</div></div>`;
   let prev = null;
   const tick = async () => {
     let m;
@@ -356,7 +356,6 @@ async function renderScoreboard(id) {
       return;
     }
     paintScoreboard(m, prev);
-    if (!prev && m.groupId) paintMatchStandings(m);
     prev = m;
     if (m.status === 'live') {
       if (!wakeLock) requestWakeLock();
@@ -440,7 +439,6 @@ function paintScoreboard(m, prev) {
 
     <footer class="sb-foot">
       <span>📅 ${esc(fmtDayLong(m.date))} · ${m.time ? esc(m.time) : TBD}</span>
-      ${m.status === 'finished' && m.report ? `<a href="${esc(m.report)}" target="_blank" rel="noopener">Acta (PDF)</a>` : ''}
       <span class="sb-updated">${live ? '<i class="dot"></i> Actualizado ' + now : 'Actualizado ' + now}</span>
     </footer>
   </section>`;
@@ -475,17 +473,7 @@ function venueBlock(f) {
     </a>`;
 }
 
-async function paintMatchStandings(m) {
-  const box = document.getElementById('sb-standings');
-  if (!box) return;
-  try {
-    const rows = await fetchStandings(m.groupId, { signal: abortCtl.signal });
-    if (!rows.length || !document.body.contains(box)) return;
-    box.innerHTML = `<section class="card standings"><h2 class="st-title">Clasificación · ${esc(m.group)}</h2>${standingsTable(rows, [m.home.id, m.away.id])}</section>`;
-  } catch {}
-}
-
-function standingsTable(rows, highlight = []) {
+function standingsTable(rows) {
   return `
   <div class="st-scroll">
   <table class="st-table">
@@ -497,7 +485,7 @@ function standingsTable(rows, highlight = []) {
     </tr></thead>
     <tbody>
       ${rows.map((r) => `
-      <tr class="${highlight.includes(r.id) ? 'hl' : ''} ${favCls(r)}"${teamData(r)}>
+      <tr class="${favCls(r)}"${teamData(r)}>
         <td class="pos">${r.position}</td>
         <td class="team"><span>${favBtn(r)}${logo(r, 'xs')}<span class="tname">${esc(r.name)}</span></span></td>
         <td class="pts">${r.points}</td>
