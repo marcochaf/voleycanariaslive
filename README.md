@@ -7,9 +7,9 @@ PWA that shows **live scoreboards** for Federación Canaria de Voleibol matches 
 - Flow: **Category → Competition → Group → Matchday** → **scoreboard**.
   - The default matchday is today's; otherwise the next one; otherwise the last one played. ‹ › or the dropdown to switch.
   - Rounds have no date in the API: their date range is worked out from their matches. Matches without an assigned time come back as `00:00` and are shown as "Horario por definir".
-- **Clasificación** tab for the group (points, matches won and lost, sets and points for and against). The scoreboard also shows the standings with both teams highlighted.
-- **Venue** of the match (name, address and city, when they exist) with a "Cómo llegar" link to Google Maps.
-- Scoreboard: refreshes every 8 s while the match is live (pauses with the tab in the background), current set in large digits, set-by-set table, sets won, animation on each point, full screen (TV mode), keeps the screen on (Wake Lock) and lets you share the link (`#/m/<matchId>`).
+- **Clasificación** tab for the group (points, matches won and lost, sets and points for and against). 
+- **Venue** of the match (name and city), linked to Google Maps.
+- Scoreboard: refreshes every 8 s while the match is live (pauses with the tab in the background), current set in large digits, set-by-set table, sets won, animation on each point, full screen (TV mode), keeps the screen on (Wake Lock) and lets you share the link.
 - The selection is remembered in `localStorage`.
 
 ## Endpoints used
@@ -24,11 +24,34 @@ PWA that shows **live scoreboards** for Federación Canaria de Voleibol matches 
 
 Points per set are in `periods[].results[].value`; sets won are in the match `results` (without `period`).
 
+## URLs (SEO)
+Each view has a real, indexable URL. Only the trailing numeric ID matters; the text is decorative and is corrected to the canonical form (301 in the Worker, `replaceState` in the app).
+
+| Page | URL |
+|---|---|
+| Matchday | `/calendario/<competition>/<group>/<roundId>` |
+| Standings | `/clasificacion/<competition>/<group>/<groupId>` |
+| Match | `/partido/<home>-vs-<away>/<matchId>` |
+
+Old hash links (`#/m/<id>`, `#/?r=<id>`) are redirected by the app. URL helpers live in `js/urls.js`, shared by the app and the Worker.
+
+## Cloudflare Worker
+Deployed as a Worker with static assets (`wrangler.jsonc`):
+- Any path without a file returns `index.html` (`not_found_handling: single-page-application`).
+- `worker/index.js` runs first only for `/calendario/*`, `/clasificacion/*`, `/partido/*`, `/sitemap.xml` and `/robots.txt`. It injects `<title>`, description, canonical, Open Graph and (for matches) `SportsEvent` JSON-LD into the HTML, and builds the sitemap from the competitions in progress (cached 6 h).
+- Only `SITE_URL` (`https://voleycanariaslive.stream`) is indexable: on workers.dev and preview URLs, `robots.txt` disallows everything and pages carry `X-Robots-Tag: noindex`.
+
 ## Running locally
 ```bash
-python3 -m http.server 8080   # then open http://localhost:8080
+npx wrangler dev --var SITE_URL:http://localhost:8787   # then open http://localhost:8787
 ```
-Static site with no build step: upload the folder to any HTTPS hosting (Netlify, GitHub Pages, Apache/Nginx…). The service worker only works over HTTPS or localhost.
+Needs the Worker (not a plain static server) so that `/calendario/…` and similar paths resolve. The service worker only works over HTTPS or localhost.
+
+## Deploying
+```bash
+npx wrangler versions upload --preview-alias <branch>   # preview, does not touch production
+npx wrangler deploy                                     # production
+```
 
 ## Structure
 ```
@@ -36,5 +59,7 @@ index.html  manifest.webmanifest  sw.js
 css/styles.css
 js/api.js   ← API client + data normalization
 js/app.js   ← router, views, polling
+js/urls.js  ← URL slugs, parsing and page titles (shared with the Worker)
+worker/     ← Cloudflare Worker: SEO meta tags, sitemap, robots
 icons/
 ```

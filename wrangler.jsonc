@@ -2,8 +2,19 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "voleycanariaslive",
   "compatibility_date": "2026-11-23",
+  // Worker que añade título, descripción y datos para buscadores a cada página (ver worker/index.js)
+  "main": "worker/index.js",
   // Sitio estático: Cloudflare sirve los ficheros de esta carpeta (ver .assetsignore)
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS",
+    // Cualquier ruta sin fichero (/calendario/…, /partido/…) devuelve index.html y la app la interpreta
+    "not_found_handling": "single-page-application",
+    // Solo estas rutas pasan por el Worker; el resto se sirve directamente
+    "run_worker_first": ["/calendario/*", "/clasificacion/*", "/partido/*", "/sitemap.xml", "/robots.txt"]
+  },
+  "vars": {
+    // Dominio que se indexa; en workers.dev y en las previews se responde con noindex
+    "SITE_URL": "https://voleycanariaslive.stream"
   }
 }

@@ -1,11 +1,12 @@
 // Service worker: app shell en caché (offline), datos de la API siempre de red.
-const VERSION = 'vcl-v13';
+const VERSION = 'vcl-v14';
 const SHELL = [
   './',
   './index.html',
   './css/styles.css',
   './js/app.js',
   './js/api.js',
+  './js/urls.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -42,6 +43,13 @@ self.addEventListener('fetch', (e) => {
         return res;
       })
     );
+    return;
+  }
+
+  // Páginas (/, /calendario/…, /partido/…): red primero, porque el Worker añade título y datos
+  // de cada página; sin conexión, la app desde caché (ella interpreta la ruta)
+  if (e.request.mode === 'navigate' && url.origin === location.origin) {
+    e.respondWith(fetch(e.request).catch(async () => (await caches.match('./')) || Response.error()));
     return;
   }
 

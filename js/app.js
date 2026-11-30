@@ -1,4 +1,5 @@
-import { fetchCategories, fetchGroups, fetchRounds, pickDefaultRound, fetchMatchesOfRound, fetchMatch, fetchStandings, todayYMD, addDay } from './api.js';
+import { fetchCategories, fetchGroups, fetchRounds, pickDefaultRound, fetchMatchesOfRound, fetchMatch, fetchStandings, fetchRoundContext, fetchGroupContext, todayYMD, addDay } from './api.js';
+import { SITE_NAME, calendarPath, standingsPath, matchPath, parsePath, titles } from './urls.js';
 
 const $view = document.getElementById('view');
 const STORE_KEY = 'vcl.selection.v1';
@@ -91,24 +92,56 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- router ----------
+// Rutas reales (indexables): /calendario/…/{roundId}, /clasificacion/…/{groupId}, /partido/…/{matchId}
 function route() {
   stopAll();
   resumeFn = null;
-  const h = location.hash.slice(1);
-  const m = h.match(/^\/m\/(\d+)/);
-  if (m) return renderScoreboard(m[1]);
-  return renderHome();
+  const legacy = legacyPath();
+  if (legacy) history.replaceState(null, '', legacy);
+  const p = parsePath(location.pathname);
+  updateInstall(p);
+  if (p.type === 'match') return renderScoreboard(p.id);
+  if (p.type === 'calendar') return renderHome({ roundId: p.id });
+  if (p.type === 'standings') return renderHome({ groupId: p.id });
+  if (p.type === 'unknown') history.replaceState(null, '', '/');
+  return renderHome({});
 }
-window.addEventListener('hashchange', route);
+
+// Enlaces antiguos con almohadilla (#/m/123, #/?r=123), que ya se hayan compartido
+function legacyPath() {
+  const h = location.hash;
+  if (!h.startsWith('#/')) return null;
+  const m = h.match(/^#\/m\/(\d+)/);
+  if (m) return `/partido/${m[1]}`;
+  const r = new URLSearchParams(h.split('?')[1]).get('r');
+  return r ? `/calendario/${r}` : '/';
+}
+
+window.addEventListener('popstate', route);
+// Enlaces internos: cambiamos de vista sin recargar la página
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest('a[href]');
+  if (!a || a.target || a.hasAttribute('download')) return;
+  const url = new URL(a.href, location.href);
+  if (url.origin !== location.origin) return;
+  e.preventDefault();
+  if (url.pathname !== location.pathname) {
+    history.pushState(null, '', url.pathname);
+    window.scrollTo(0, 0);
+  }
+  route();
+});
 
 // ---------- portada: selectores + partidos ----------
 let categoriesCache = null;
 const groupsCache = new Map();
 const roundsCache = new Map();
 
-async function renderHome() {
+async function renderHome(opts = {}) {
   const sel = load();
-  const urlRound = new URLSearchParams(location.hash.split('?')[1]).get('r');
+  let urlRound = null;
+  document.title = SITE_NAME;
 
   $view.innerHTML = `
     <section class="filters card">
@@ -146,6 +179,7 @@ async function renderHome() {
     sel.tab = t;
     save(sel);
     $tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+    syncURL();
     refresh();
   };
   $tabs.querySelectorAll('button').forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
@@ -157,14 +191,31 @@ async function renderHome() {
     return tab === 'matches' ? loadMatches() : loadStandings();
   };
 
+  // Si la URL trae jornada o grupo, manda sobre la última selección guardada
+  const signal = abortCtl.signal;
+  const ctx = opts.roundId ? fetchRoundContext(opts.roundId, { signal }) : opts.groupId ? fetchGroupContext(opts.groupId, { signal }) : null;
   try {
-    categoriesCache ||= await fetchCategories({ signal: abortCtl.signal });
+    categoriesCache ||= await fetchCategories({ signal });
   } catch (e) {
     if (e.name === 'AbortError') return;
     $list.innerHTML = errorBox('No se pudieron cargar las competiciones.');
     return;
   }
   const cats = categoriesCache;
+  if (ctx) {
+    try {
+      const c = await ctx;
+      if (opts.roundId) Object.assign(sel, { groupId: c.groupId, tournamentId: c.tournamentId, tab: 'matches' });
+      else Object.assign(sel, { groupId: opts.groupId, tournamentId: c.tournamentId, tab: 'standings' });
+      urlRound = opts.roundId || null;
+      sel.catId = cats.find((cat) => cat.tournaments.some((t) => t.id === sel.tournamentId))?.id ?? sel.catId;
+      tab = sel.tab;
+      $tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      // Enlace roto o antiguo: seguimos con la última selección guardada
+    }
+  }
   let rounds = [];
 
   const fillCats = () => {
@@ -225,8 +276,20 @@ async function renderHome() {
     $prev.disabled = i <= 0;
     $next.disabled = i < 0 || i >= rounds.length - 1;
     $rDates.textContent = r?.from ? (r.from === r.to ? fmtDay(r.from) : `${fmtDay(r.from)} – ${fmtDay(r.to)}`) : 'Sin fecha';
-    lastHome = r ? `#/?r=${r.id}` : '#/';
-    history.replaceState(null, '', lastHome);
+    syncURL();
+  };
+  // La URL y el título reflejan siempre lo que se ve (pestaña, grupo y jornada)
+  const syncURL = () => {
+    if (signal.aborted) return; // ya se navegó a otra vista: no tocar su URL
+    const t = cats.find((c) => c.id === $cat.value)?.tournaments.find((x) => x.id === $tour.value);
+    const g = groupsCache.get($tour.value)?.find((x) => x.id === $group.value);
+    const r = rounds.find((x) => x.id === $round.value);
+    let path = '/', title = SITE_NAME;
+    if (t && g && tab === 'standings') { path = standingsPath(t.name, g.name, g.id); title = titles.standings(t.name, g.name); }
+    else if (t && g && r) { path = calendarPath(t.name, g.name, r.id); title = titles.calendar(t.name, g.name, r.name); }
+    lastHome = path;
+    if (path !== location.pathname) history.replaceState(null, '', path);
+    document.title = title;
   };
   const stepRound = (d) => {
     const i = rounds.findIndex((r) => r.id === $round.value) + d;
@@ -314,7 +377,7 @@ function matchCard(m) {
   const sets = m.played.map((p) => `${p.home ?? 0}-${p.away ?? 0}`).join('  ');
   const win = m.status === 'finished' ? (m.setsHome > m.setsAway ? 'home' : m.setsAway > m.setsHome ? 'away' : '') : '';
   return `
-  <a class="match card status-${m.status}" href="#/m/${m.id}">
+  <a class="match card status-${m.status}" href="${esc(matchPath(m.home.name, m.away.name, m.id))}">
     <div class="match-meta">
       <span class="time">${m.time ? esc(m.time) : `<span class="tbd">${TBD}</span>`}</span>
       <span class="badge badge-${m.status}">${m.status === 'live' ? '<i class="dot"></i>' : ''}${STATUS_LABEL[m.status]}</span>
@@ -387,11 +450,15 @@ function paintScoreboard(m, prev) {
   const showBig = !scheduled && m.status !== 'postponed' && m.status !== 'canceled';
 
   const setsRows = m.periods.filter((p) => (p.home || 0) + (p.away || 0) > 0 || (cur && p.id === cur.id));
+  // URL canónica del partido (corrige el texto si se llegó con uno antiguo o incompleto)
+  const canonical = matchPath(m.home.name, m.away.name, m.id);
+  if (location.pathname !== canonical) history.replaceState(null, '', canonical);
+  const back = lastHome || (m.roundId ? calendarPath(m.tournament, m.group, m.roundId) : '/');
   const now = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   document.getElementById('sb-wrap').innerHTML = `
   <div class="sb-top">
-    ${backLink()}
+    ${backLink(back)}
     <div class="sb-actions">
       <button class="icon-btn" id="sb-share" aria-label="Compartir" title="Compartir">⤴</button>
       <button class="icon-btn" id="sb-full" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
@@ -462,7 +529,7 @@ function paintScoreboard(m, prev) {
       else { await navigator.clipboard.writeText(location.href); toast('Enlace copiado'); }
     } catch {}
   };
-  document.title = live && cur ? `${cur.home ?? 0}-${cur.away ?? 0} · ${m.home.name} vs ${m.away.name}` : `${m.home.name} vs ${m.away.name}`;
+  document.title = live && cur ? `${cur.home ?? 0}-${cur.away ?? 0} · ${m.home.name} vs ${m.away.name}` : titles.match(m.home.name, m.away.name, m.tournament);
 }
 
 // Pabellón en una línea discreta bajo la fecha; tocarlo abre Google Maps
@@ -510,8 +577,9 @@ function bump(id) {
   void el.offsetWidth;
   el.classList.add('bump');
 }
-let lastHome = '#/';
-function backLink() { return `<a class="back" href="${esc(lastHome)}">‹ Partidos</a>`; }
+// Última portada vista en esta sesión (null si se entró directamente a un partido)
+let lastHome = null;
+function backLink(href = lastHome || '/') { return `<a class="back" href="${esc(href)}">‹ Partidos</a>`; }
 function errorBox(msg) { return `<div class="empty error">${esc(msg)}<br><button class="btn" onclick="location.reload()">Reintentar</button></div>`; }
 function toast(msg) {
   const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: msg });
@@ -540,7 +608,7 @@ let installPrompt = null, installBanner = null, installReady = false;
 function canShowInstall() {
   return !isStandalone() && installState.visits >= 2 &&
     !(installState.dismissedAt && Date.now() - installState.dismissedAt < INSTALL_SNOOZE_MS) &&
-    !location.hash.startsWith('#/m/') && (installPrompt || isIOS);
+    parsePath(location.pathname).type !== 'match' && (installPrompt || isIOS);
 }
 function hideInstall() {
   installBanner?.remove();
@@ -559,7 +627,7 @@ function showInstall() {
   installBanner.className = 'install';
   installBanner.setAttribute('aria-label', 'Instalar la aplicación');
   installBanner.innerHTML = `
-    <img src="icons/icon-192.png" alt="" width="40" height="40">
+    <img src="/icons/icon-192.png" alt="" width="40" height="40">
     <div class="install-text">
       <b>Instala Voley Live</b>
       <small>${ios
@@ -588,8 +656,8 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 // Si ya está instalada Chrome deja de lanzar beforeinstallprompt, no hace falta recordarlo
 window.addEventListener('appinstalled', () => { installPrompt = null; hideInstall(); });
-// Fuera del marcador; al volver a la portada puede reaparecer
-window.addEventListener('hashchange', () => (location.hash.startsWith('#/m/') ? hideInstall() : showInstall()));
+// Fuera del marcador; al volver a la portada puede reaparecer (lo llama route())
+function updateInstall(p) { p.type === 'match' ? hideInstall() : showInstall(); }
 setTimeout(() => { installReady = true; showInstall(); }, INSTALL_DELAY_MS);
 
 // ---------- arranque ----------
@@ -597,5 +665,5 @@ abortCtl = new AbortController();
 route();
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }

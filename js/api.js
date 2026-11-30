@@ -144,6 +144,25 @@ export async function fetchStandings(groupId, opts) {
     .sort((a, b) => a.position - b.position);
 }
 
+/** Grupo y competición de una jornada (para abrir /calendario/…/{roundId} directamente). */
+export async function fetchRoundContext(roundId, opts) {
+  const doc = await get(`/rounds?filter=id:${roundId}&include=group.tournament`, opts);
+  const r = doc.data?.[0];
+  if (!r) throw new Error('Jornada no encontrada');
+  const { rel } = indexDoc(doc);
+  const g = rel(r, 'group'), t = g && rel(g, 'tournament');
+  return { groupId: g?.id || null, tournamentId: t?.id || null, tournamentName: t?.attributes.name || '', groupName: g?.attributes.name || '' };
+}
+
+/** Competición de un grupo (para abrir /clasificacion/…/{groupId} directamente). */
+export async function fetchGroupContext(groupId, opts) {
+  const doc = await get(`/groups?filter=id:${groupId}&include=tournament`, opts);
+  const g = doc.data?.[0];
+  if (!g) throw new Error('Grupo no encontrado');
+  const t = indexDoc(doc).rel(g, 'tournament');
+  return { tournamentId: t?.id || null, tournamentName: t?.attributes.name || '', groupName: g.attributes.name };
+}
+
 /** Jornada por defecto: la de hoy; si no, la próxima; si no, la última disputada. */
 export function pickDefaultRound(rounds, today = todayYMD()) {
   const dated = rounds.filter((r) => r.from);
@@ -260,6 +279,7 @@ function normalizeMatch(m, rel) {
     played,
     current,
     round: round?.attributes.name || '',
+    roundId: round?.id || null,
     group: group?.attributes.name || '',
     tournament: tournament?.attributes.name || '',
     groupId: group?.id || null,
