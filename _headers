@@ -1,3 +1,6 @@
+# Sin indexar de momento (junto con ALLOW_INDEXING en wrangler.jsonc). Quitar este bloque al reactivar
+/*
+  X-Robots-Tag: noindex
 /sw.js
   Cache-Control: no-cache
 /manifest.webmanifest

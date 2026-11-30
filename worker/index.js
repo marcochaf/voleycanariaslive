@@ -14,11 +14,12 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const site = (env.SITE_URL || url.origin).replace(/\/$/, '');
-    // Solo el dominio principal se indexa: workers.dev y las previews no
-    const indexable = url.origin === site;
+    // Solo el dominio principal se indexa (workers.dev y las previews no), y solo si ALLOW_INDEXING no es "false".
+    // Con "false" se bloquea todo: robots.txt con Disallow y X-Robots-Tag: noindex en las páginas del Worker.
+    // Las páginas estáticas (/, …) llevan noindex desde _headers: hay que quitarlo de allí al reactivar.
+    const indexable = url.origin === site && env.ALLOW_INDEXING !== 'false';
 
-    // ALLOW_INDEXING = "false" bloquea todo el rastreo, también en el dominio principal
-    if (url.pathname === '/robots.txt') return robots(site, indexable && env.ALLOW_INDEXING !== 'false');
+    if (url.pathname === '/robots.txt') return robots(site, indexable);
     if (url.pathname === '/sitemap.xml') return sitemap(request, site, ctx);
 
     const p = parsePath(url.pathname);
@@ -46,6 +47,7 @@ async function page(request, env, url, p, site, indexable) {
   const headers = new Headers(shell.headers);
   headers.set('Cache-Control', 'no-cache');
   headers.delete('ETag');
+  headers.delete('X-Robots-Tag'); // la decide el Worker, no la regla de _headers
   if (!indexable || notFound) headers.set('X-Robots-Tag', 'noindex');
   const res = new Response(shell.body, { status: notFound ? 404 : 200, headers });
   if (!meta) return res;

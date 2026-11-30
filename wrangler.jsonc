@@ -16,7 +16,8 @@
   "vars": {
     // Dominio que se indexa; en workers.dev y en las previews se responde con noindex
     "SITE_URL": "https://voleycanariaslive.stream",
-    // Rastreo bloqueado de momento (robots.txt con Disallow: /). Cambiar a "true" para que Google indexe
+    // Indexación bloqueada de momento: robots.txt con Disallow y noindex en las páginas.
+    // Para que Google indexe: "true" aquí y quitar el bloque X-Robots-Tag de _headers
     "ALLOW_INDEXING": "false"
   }
 }
