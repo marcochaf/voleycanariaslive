@@ -176,9 +176,10 @@ button { font: inherit; color: inherit; }
 .sb-table th.cur { color: var(--live); }
 .sb-table .tot { font-weight: 800; color: var(--accent); }
 
-.sb-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center; margin-top: 20px; color: var(--muted); font-size: 13px; position: relative; }
+.sb-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; margin-top: 20px; color: var(--muted); font-size: 13px; position: relative; }
 .sb-foot a { color: var(--accent2); }
-.sb-updated { display: inline-flex; align-items: center; gap: 6px; }
+/* Oculto de momento (se mantiene en el HTML por si se recupera) */
+.sb-updated { display: none; align-items: center; gap: 6px; }
 .status-live .sb-updated { color: var(--live); }
 .sb-updated.stale { color: #ffb347; }
 
@@ -198,17 +199,8 @@ button { font: inherit; color: inherit; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: #0b1530; }
 
 /* ---------- pabellón ---------- */
-.sb-venue {
-  display: flex; align-items: center; gap: 12px; text-decoration: none; position: relative;
-  margin: 0 auto 20px; padding: 12px 14px; max-width: 560px;
-  background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 12px;
-}
-.sb-venue:hover { border-color: var(--accent2); }
-.sb-venue .pin { font-size: 20px; }
-.sb-venue .v-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.sb-venue b { overflow-wrap: anywhere; }
-.sb-venue small { color: var(--muted); }
-.sb-venue .v-go { color: var(--accent2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.sb-foot a.sb-venue { color: var(--muted); font-size: 12px; text-decoration: none; overflow-wrap: break-word; }
+.sb-foot a.sb-venue:hover { color: var(--text); text-decoration: underline; }
 
 /* ---------- clasificación ---------- */
 .standings-wrap { display: block; }

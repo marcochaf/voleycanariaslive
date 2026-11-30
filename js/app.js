@@ -426,8 +426,6 @@ function paintScoreboard(m, prev) {
       </div>
     </div>
 
-    ${m.facility ? venueBlock(m.facility) : ''}
-
     ${setsRows.length ? `
     <table class="sb-table">
       <thead><tr><th></th>${setsRows.map((p) => `<th class="${cur && p.id === cur.id ? 'cur' : ''}">${esc(shortPeriod(p.name))}</th>`).join('')}<th class="tot">Sets</th></tr></thead>
@@ -439,6 +437,7 @@ function paintScoreboard(m, prev) {
 
     <footer class="sb-foot">
       <span>📅 ${esc(fmtDayLong(m.date))} · ${m.time ? esc(m.time) : TBD}</span>
+      ${m.facility ? venueBlock(m.facility) : ''}
       <span class="sb-updated">${live ? '<i class="dot"></i> Actualizado ' + now : 'Actualizado ' + now}</span>
     </footer>
   </section>`;
@@ -463,14 +462,9 @@ function paintScoreboard(m, prev) {
   document.title = live && cur ? `${cur.home ?? 0}-${cur.away ?? 0} · ${m.home.name} vs ${m.away.name}` : `${m.home.name} vs ${m.away.name}`;
 }
 
+// Pabellón en una línea discreta bajo la fecha; tocarlo abre Google Maps
 function venueBlock(f) {
-  const lines = [f.address, f.place].filter(Boolean).join(' · ');
-  return `
-    <a class="sb-venue" href="${esc(f.mapsUrl)}" target="_blank" rel="noopener" title="Abrir en Google Maps">
-      <span class="pin" aria-hidden="true">📍</span>
-      <span class="v-text"><b>${esc(f.name)}</b>${lines ? `<small>${esc(lines)}</small>` : ''}</span>
-      <span class="v-go">Cómo llegar ›</span>
-    </a>`;
+  return `<a class="sb-venue" href="${esc(f.mapsUrl)}" target="_blank" rel="noopener" title="Abrir en Google Maps">📍 ${esc([f.name, f.place].filter(Boolean).join(' · '))}</a>`;
 }
 
 function standingsTable(rows) {
