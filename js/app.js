@@ -379,7 +379,8 @@ async function renderHome(opts = {}) {
 
 function matchCard(m) {
   const showScore = m.status === 'live' || m.status === 'finished' || m.status === 'pending';
-  const sets = m.played.map((p) => `${p.home ?? 0}-${p.away ?? 0}`).join('  ');
+  // Un set por etiqueta; en directo, el set en juego se resalta
+  const sets = m.played.map((p) => `<span class="set-tag${m.status === 'live' && !p.finished ? ' cur' : ''}">${p.home ?? 0}-${p.away ?? 0}</span>`).join('');
   const win = m.status === 'finished' ? (m.setsHome > m.setsAway ? 'home' : m.setsAway > m.setsHome ? 'away' : '') : '';
   return `
   <a class="match card status-${m.status}" href="${esc(matchPath(m.home.name, m.away.name, m.id))}">
@@ -393,7 +394,7 @@ function matchCard(m) {
     </div>
     <div class="match-foot">
       <span>${m.facility ? '📍 ' + esc(m.facility.short) : ''}</span>
-      ${sets ? `<span class="setline">${esc(sets)}</span>` : ''}
+      ${sets ? `<span class="setline" aria-label="Resultado por sets">${sets}</span>` : ''}
     </div>
   </a>`;
 }

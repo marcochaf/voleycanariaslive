@@ -102,9 +102,16 @@ button { font: inherit; color: inherit; }
 .match-teams .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cfd7f3; }
 .match-teams .sets { font-size: 22px; font-variant-numeric: tabular-nums; min-width: 24px; text-align: right; color: #cfd7f3; }
 .match-teams .row.winner .name, .match-teams .row.winner .sets { color: #fff; font-weight: 700; }
-.match-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.match-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .match-foot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.setline { font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.match-foot > span:first-child { flex: 1 1 auto; min-width: 0; }
+/* Resultado de cada set como etiqueta; si no caben en una línea, bajan a la siguiente */
+.setline { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.set-tag {
+  font-variant-numeric: tabular-nums; font-weight: 600; color: #cfd7f3;
+  padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .05);
+}
+.set-tag.cur { color: #fff; border-color: rgba(255, 59, 78, .7); background: rgba(255, 59, 78, .16); }
 
 .logo { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #fff; flex-shrink: 0; }
 .logo.sm { width: 28px; height: 28px; }
