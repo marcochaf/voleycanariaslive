@@ -1,5 +1,5 @@
 // Service worker: app shell en caché (offline), datos de la API siempre de red.
-const VERSION = 'vcl-v16';
+const VERSION = 'vcl-v17';
 const SHELL = [
   './',
   './index.html',
@@ -53,14 +53,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // App shell: stale-while-revalidate
+  // App shell (CSS, JS, iconos): red primero, igual que el HTML, para que tras un despliegue
+  // no se mezcle HTML nuevo con CSS/JS antiguos; la caché solo se usa sin conexión
   if (url.origin === location.origin) {
     e.respondWith(
-      caches.open(VERSION).then(async (c) => {
-        const hit = await c.match(e.request, { ignoreSearch: true });
-        const net = fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; }).catch(() => hit);
-        return hit || net;
-      })
+      caches.open(VERSION).then((c) =>
+        fetch(e.request)
+          .then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; })
+          .catch(async () => (await c.match(e.request, { ignoreSearch: true })) || Response.error())
+      )
     );
   }
 });

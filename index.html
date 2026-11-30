@@ -25,15 +25,16 @@
   </header>
   <main id="view" class="container"></main>
   <footer class="credits">
-    <p>© 2026 Voley Canarias Live · <button type="button" class="link-btn" id="legal-open" aria-haspopup="dialog">Aviso legal</button></p>
+    <p>© 2026 Voley Canarias Live · <button type="button" class="link-btn" popovertarget="legal">Aviso legal</button></p>
   </footer>
-  <dialog id="legal" class="legal" aria-labelledby="legal-title">
+  <!-- popover: el navegador lo abre, lo cierra al tocar fuera o con Esc, sin JavaScript -->
+  <div id="legal" class="legal" popover role="dialog" aria-labelledby="legal-title">
     <h2 id="legal-title">Aviso legal</h2>
-    <p>Proyecto personal sin ánimo de lucro, con fines formativos. No está afiliado ni respaldado por la Federación Canaria de Voleibol ni por ningún proveedor de datos.</p>
+    <p>Proyecto personal sin ánimo de lucro, con fines formativos.</p>
     <p>La información puede contener errores o retrasos: consulta siempre las fuentes oficiales.</p>
-    <p>¿Eres titular de algún contenido y quieres que se retire? Escríbenos a <a href="mailto:hello@voleycanariaslive.stream">hello@voleycanariaslive.stream</a>.</p>
-    <form method="dialog"><button class="btn">Cerrar</button></form>
-  </dialog>
+    <p>Si necesitas más información escríbenos a <a href="mailto:hello@voleycanariaslive.stream">hello@voleycanariaslive.stream</a>.</p>
+    <div class="legal-actions"><button type="button" class="btn" popovertarget="legal" popovertargetaction="hide">Cerrar</button></div>
+  </div>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>

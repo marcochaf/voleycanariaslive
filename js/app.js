@@ -660,16 +660,6 @@ window.addEventListener('appinstalled', () => { installPrompt = null; hideInstal
 function updateInstall(p) { p.type === 'match' ? hideInstall() : showInstall(); }
 setTimeout(() => { installReady = true; showInstall(); }, INSTALL_DELAY_MS);
 
-// ---------- aviso legal (modal del pie) ----------
-const $legal = document.getElementById('legal');
-document.getElementById('legal-open').onclick = () => $legal.showModal();
-// Cerrar también al pulsar fuera de la ventana (en el fondo oscurecido)
-$legal.addEventListener('click', (e) => {
-  if (e.target !== $legal) return;
-  const r = $legal.getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $legal.close();
-});
-
 // ---------- arranque ----------
 abortCtl = new AbortController();
 route();
