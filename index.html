@@ -25,11 +25,15 @@
   </header>
   <main id="view" class="container"></main>
   <footer class="credits">
+    <p>© 2026 Voley Canarias Live · <button type="button" class="link-btn" id="legal-open" aria-haspopup="dialog">Aviso legal</button></p>
+  </footer>
+  <dialog id="legal" class="legal" aria-labelledby="legal-title">
+    <h2 id="legal-title">Aviso legal</h2>
     <p>Proyecto personal sin ánimo de lucro, con fines formativos. No está afiliado ni respaldado por la Federación Canaria de Voleibol ni por ningún proveedor de datos.</p>
     <p>La información puede contener errores o retrasos: consulta siempre las fuentes oficiales.</p>
     <p>¿Eres titular de algún contenido y quieres que se retire? Escríbenos a <a href="mailto:hello@voleycanariaslive.stream">hello@voleycanariaslive.stream</a>.</p>
-    <p>© 2026 Voley Canarias Live</p>
-  </footer>
+    <form method="dialog"><button class="btn">Cerrar</button></form>
+  </dialog>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>
