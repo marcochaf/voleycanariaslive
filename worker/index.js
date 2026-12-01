@@ -21,6 +21,12 @@ export default {
     // Las páginas estáticas (/, …) llevan noindex desde _headers: hay que quitarlo de allí al reactivar.
     const indexable = url.origin === site && env.ALLOW_INDEXING !== 'false';
 
+    // Web cerrada al público (página «Próximamente»); se entra por /acceso/<PREVIEW_KEY>
+    if (env.COMING_SOON === 'true') {
+      const gated = await comingSoonGate(request, env, url);
+      if (gated) return gated;
+    }
+
     if (url.pathname.startsWith('/api/')) return apiProxy(request, url, ctx);
     if (url.pathname === '/robots.txt') return robots(site, indexable);
     if (url.pathname === '/sitemap.xml') return sitemap(request, site, ctx);
@@ -30,6 +36,91 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+
+// ---------- «Próximamente» (web cerrada al público) ----------
+// Con COMING_SOON = "true" solo ve la web quien tenga la cookie de acceso, que se obtiene visitando
+// /acceso/<PREVIEW_KEY> (secreto de Cloudflare: npx wrangler secret put PREVIEW_KEY). /salir la borra.
+// Sin cookie, /api/* no responde, así que nadie más genera consultas a Clupik.
+const ACCESS_COOKIE = 'vcl_access';
+const ACCESS_MAX_AGE = 365 * 24 * 3600;
+// Lo que puede verse sin acceso: lo que usa la página «Próximamente» y lo que necesita la app de Android
+const OPEN_PATHS = /^\/(icons\/|\.well-known\/|robots\.txt$)/;
+
+async function comingSoonGate(request, env, url) {
+  const key = env.PREVIEW_KEY;
+  // La cookie guarda un hash de la clave, nunca la clave
+  const token = key ? await sha256Hex(`vcl-access:${key}`) : null;
+  const cookie = `${ACCESS_COOKIE}=%s; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=%d`;
+
+  if (url.pathname.startsWith('/acceso/')) {
+    if (!token || url.pathname.slice('/acceso/'.length) !== key) return comingSoonPage();
+    return new Response(null, { status: 302, headers: { Location: '/', 'Set-Cookie': cookie.replace('%s', token).replace('%d', ACCESS_MAX_AGE), 'Cache-Control': 'no-store' } });
+  }
+  if (url.pathname === '/salir') {
+    return new Response(null, { status: 302, headers: { Location: '/', 'Set-Cookie': cookie.replace('%s', '').replace('%d', 0), 'Cache-Control': 'no-store' } });
+  }
+  if (token && readCookie(request, ACCESS_COOKIE) === token) return null; // acceso concedido
+  if (OPEN_PATHS.test(url.pathname)) return null;
+  if (url.pathname.startsWith('/api/')) {
+    return new Response('{"error":"no disponible"}', { status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+  }
+  return comingSoonPage();
+}
+
+function readCookie(request, name) {
+  const m = (request.headers.get('Cookie') || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
+  return m ? m[1] : null;
+}
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function comingSoonPage() {
+  return new Response(COMING_SOON_HTML, {
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+  });
+}
+
+const COMING_SOON_HTML = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>${SITE_NAME} · Próximamente</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b1530">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #eef2ff; text-align: center;
+      background: radial-gradient(1200px 600px at 50% -200px, #14275a 0%, #070e22 60%) fixed, #070e22;
+    }
+    main { max-width: 440px; display: grid; gap: 14px; justify-items: center; }
+    img { width: 72px; height: 72px; }
+    h1 { margin: 0; font-size: 24px; font-weight: 700; }
+    h1 b { color: #ffcc00; }
+    .soon { margin: 0; display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: #0b1530; background: #ffcc00; }
+    p { margin: 0; color: #cfd7f3; line-height: 1.55; }
+    small { color: #8f9cc4; }
+    a { color: #1e88ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icons/icon.svg" alt="" width="72" height="72">
+    <h1>Voley Canarias <b>Live</b></h1>
+    <p class="soon">Próximamente</p>
+    <p>Marcadores de voleibol en directo para seguir los partidos desde la grada, en cualquier móvil y sin instalar nada.</p>
+    <small>Contacto: <a href="mailto:hello@voleycanariaslive.stream">hello@voleycanariaslive.stream</a></small>
+  </main>
+</body>
+</html>
+`;
 
 // ---------- páginas ----------
 const META = { match: matchMeta, calendar: calendarMeta, standings: standingsMeta };
