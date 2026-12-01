@@ -38,7 +38,7 @@ Old hash links (`#/m/<id>`, `#/?r=<id>`) are redirected by the app. URL helpers 
 ## Cloudflare Worker
 Deployed as a Worker with static assets (`wrangler.jsonc`):
 - Any path without a file returns `index.html` (`not_found_handling: single-page-application`).
-- `worker/index.js` runs first only for `/calendario/*`, `/clasificacion/*`, `/partido/*`, `/sitemap.xml` and `/robots.txt`. It injects `<title>`, description, canonical, Open Graph and (for matches) `SportsEvent` JSON-LD into the HTML, and builds the sitemap from the competitions in progress (cached 6 h).
+- The Worker is a small [Hono](https://hono.dev) app split into modules (see *Structure*). It runs first for `/api/*`, `/calendario/*`, `/clasificacion/*`, `/partido/*`, `/sitemap.xml` and `/robots.txt` (for every path while the coming soon mode is on). For the page routes it injects `<title>`, description, canonical, Open Graph and (for matches) `SportsEvent` JSON-LD into the HTML, and builds the sitemap from the competitions in progress (cached 6 h).
 - Only `SITE_URL` (`https://voleycanariaslive.stream`) is indexable: on workers.dev and preview URLs, `robots.txt` disallows everything and pages carry `X-Robots-Tag: noindex`.
 - **API proxy (`/api/*`)**: forwards whitelisted `GET` requests (`/tournaments`, `/groups`, `/rounds`, `/matches`, `/groups/<id>/standings`) to `api.leverade.com`, identifying itself with a `VoleyCanariasLive/1.0` User-Agent, and caches each response in Cloudflare's cache so Clupik gets at most one request per TTL per Cloudflare data centre, however many users there are. Nothing runs when nobody is watching.
 
@@ -57,8 +57,10 @@ Deployed as a Worker with static assets (`wrangler.jsonc`):
 
 ## Running locally
 ```bash
-npx wrangler dev --var SITE_URL:http://localhost:8787   # then open http://localhost:8787
+npm install
+npm run dev        # wrangler dev; then open http://localhost:8787
 ```
+With the coming soon mode on, add a local key to get in: `npx wrangler dev --var SITE_URL:http://localhost:8787 --var PREVIEW_KEY:test` and open `/access/test`.
 Needs the Worker (not a plain static server) so that `/calendario/…` and similar paths resolve. The service worker only works over HTTPS or localhost.
 
 ## Deploying
@@ -75,6 +77,17 @@ css/styles.css
 js/api.js   ← API client + data normalization
 js/app.js   ← router, views, polling
 js/urls.js  ← URL slugs, parsing and page titles (shared with the Worker)
-worker/     ← Cloudflare Worker: SEO meta tags, sitemap, robots
+worker/                      ← Cloudflare Worker (Hono)
+  index.js                   ← routing only: wires middlewares and routes
+  config.js                  ← constants (API URL, federation ID, User-Agent, cache times)
+  middleware/site.js         ← canonical domain and whether pages are indexable
+  middleware/coming-soon.js  ← coming soon gate, /access/<key> and /exit
+  pages/coming-soon.js       ← the "Próximamente" page
+  routes/api-proxy.js        ← /api/* proxy to Clupik with shared cache
+  routes/seo-pages.js        ← meta tags for /partido, /calendario, /clasificacion
+  routes/crawlers.js         ← robots.txt and sitemap.xml
+  lib/leverade.js            ← Worker's own API calls (pagination, JSON:API relations)
+  lib/escape.js              ← HTML/XML escaping
+package.json                 ← Hono and a pinned Wrangler version
 icons/
 ```

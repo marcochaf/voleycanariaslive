@@ -1,0 +1,31 @@
+// Consultas del propio Worker a la API de Clupik/Leverade (metadatos SEO y sitemap)
+import { API, UA, API_CACHE_S } from '../config.js';
+
+export async function api(path) {
+  // Sin Accept de JSON:API la API responde 415
+  const res = await fetch(API + path, { headers: { Accept: 'application/vnd.api+json', 'User-Agent': UA }, cf: { cacheTtl: API_CACHE_S, cacheEverything: true } });
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  return res.json();
+}
+
+/** Recorre la paginación (page[size] máx. 100) */
+export async function apiAll(path) {
+  const sep = path.includes('?') ? '&' : '?';
+  let page = 1, data = [];
+  for (;;) {
+    const doc = await api(`${path}${sep}page[size]=100&page[number]=${page}`);
+    data = data.concat(doc.data || []);
+    if (!doc.links?.next || (doc.data || []).length < 100) return data;
+    page++;
+  }
+}
+
+/** Resuelve las relaciones JSON:API de un documento usando `included` */
+export function relations(doc) {
+  const idx = new Map((doc.included || []).map((r) => [`${r.type}:${r.id}`, r]));
+  return (res, name) => {
+    const d = res?.relationships?.[name]?.data;
+    if (Array.isArray(d)) return d.map((x) => idx.get(`${x.type}:${x.id}`)).filter(Boolean);
+    return d ? idx.get(`${d.type}:${d.id}`) || null : null;
+  };
+}

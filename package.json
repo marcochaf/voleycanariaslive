@@ -1,0 +1,15 @@
+{
+  "name": "voleycanariaslive",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --var SITE_URL:http://localhost:8787",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
+  }
+}
