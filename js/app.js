@@ -1,5 +1,19 @@
 import { fetchCategories, fetchGroups, fetchRounds, pickDefaultRound, fetchMatchesOfRound, fetchMatch, fetchStandings, fetchRoundContext, fetchGroupContext, todayYMD, addDay } from './api.js';
-import { SITE_NAME, calendarPath, standingsPath, matchPath, parsePath, titles } from './urls.js';
+import { calendarPath, standingsPath, matchPath, parsePath, pageTitles } from './urls.js';
+import { currentFederation } from './federations.js';
+
+// Federación del dominio actual: nombre del sitio y textos propios
+const FED = currentFederation();
+const SITE_NAME = FED.siteName;
+const titles = pageTitles(SITE_NAME);
+
+// El Worker ya personaliza el HTML; esto lo repite en el navegador por si llega sin pasar por él
+(function applyBranding() {
+  const set = (key, fn) => document.querySelectorAll(`[data-fed="${key}"]`).forEach(fn);
+  set('brand', (el) => { el.textContent = `${FED.brand[0]} `; el.append(Object.assign(document.createElement('b'), { textContent: FED.brand[1] })); });
+  set('copyright', (el) => { el.textContent = `© ${new Date().getFullYear()} ${FED.siteName}`; });
+  set('email', (el) => { el.textContent = FED.email; el.href = `mailto:${FED.email}`; });
+})();
 
 const $view = document.getElementById('view');
 const STORE_KEY = 'vcl.selection.v1';
@@ -654,7 +668,7 @@ function showInstall() {
   installBanner.innerHTML = `
     <img src="/icons/icon-192.png" alt="" width="40" height="40">
     <div class="install-text">
-      <b>Instala Voley Live</b>
+      <b>Instala ${esc(FED.shortName)}</b>
       <small>${ios
         ? 'Pulsa <span class="ios-share" aria-label="Compartir"></span> Compartir y luego «Añadir a pantalla de inicio».'
         : 'Los marcadores, a un toque desde tu pantalla de inicio.'}</small>

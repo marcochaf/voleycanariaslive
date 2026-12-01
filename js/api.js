@@ -3,12 +3,16 @@
 // Las consultas van por nuestro Worker (/api/…), que las comparte entre usuarios con caché;
 // si el Worker falla (p. ej. cupo diario del plan gratuito agotado) se consulta la API directamente.
 
+import { currentFederation } from './federations.js';
+
 export const API = 'https://api.leverade.com';
 const PROXY = '/api';
 const PROXY_RETRY_MS = 10 * 60 * 1000;
 let proxyDownUntil = 0;
-export const MANAGER_ID = '288589'; // Federación Canaria de Voleibol
-export const TZ = 'Atlantic/Canary';
+// Federación del dominio actual (js/federations.js): su identificador en Clupik y su zona horaria
+const FED = currentFederation();
+export const MANAGER_ID = FED.managerId;
+export const TZ = FED.tz;
 
 async function get(path, { signal } = {}) {
   // Sin cache: 'no-store': el Worker marca cada respuesta con max-age igual a su TTL,
@@ -323,7 +327,7 @@ function normalizeFacility(f) {
   const address = [a.address, a.postal_code].filter(Boolean).join(', ');
   const place = [a.city, a.province && a.province !== a.city ? a.province : null].filter(Boolean).join(', ');
   const hasGeo = a.latitude && a.longitude;
-  const q = hasGeo ? `${a.latitude},${a.longitude}` : [name, a.address, a.city, a.province || 'Canarias'].filter(Boolean).join(', ');
+  const q = hasGeo ? `${a.latitude},${a.longitude}` : [name, a.address, a.city, a.province || FED.region].filter(Boolean).join(', ');
   return {
     name,
     address,

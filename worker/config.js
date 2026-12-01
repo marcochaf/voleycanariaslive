@@ -1,7 +1,6 @@
 // Constantes compartidas por los módulos del Worker
 export const API = 'https://api.leverade.com';
-export const MANAGER_ID = '288589'; // Federación Canaria de Voleibol
-export const TZ = 'Atlantic/Canary';
+// La federación (identificador en Clupik, zona horaria, nombre…) depende del dominio: js/federations.js
 // Nos identificamos ante Clupik/Leverade en todas las consultas
 export const UA = 'VoleyCanariasLive/1.0 (+https://voleycanariaslive.stream)';
 // Caché de las consultas propias del Worker (metadatos y sitemap)

@@ -24,6 +24,13 @@ PWA that shows **live scoreboards** for Federación Canaria de Voleibol matches 
 
 Points per set are in `periods[].results[].value`; sets won are in the match `results` (without `period`).
 
+## Federations (one domain each)
+The app can serve several federations, each on its own domain. `js/federations.js` is the registry (shared by the browser and the Worker): Clupik manager ID, federation name, region, time zone (Canarias is one hour behind mainland Spain), site name and logo text, domain, contact email and accent colours. The domain decides which federation is shown:
+- The Worker resolves it per request (`worker/middleware/site.js`; hosts outside the registry such as workers.dev or localhost use the `DEFAULT_FEDERATION` variable) and brands the HTML (`data-fed` elements, title, description, colours), `/manifest.webmanifest`, the coming soon page, SEO metadata, the sitemap and `/stats` (visits are tagged with the federation).
+- The browser reads it from `<html data-federation>` (set by the Worker) or, failing that, from the hostname, and uses its manager ID and time zone for every API call.
+
+To add a federation: add an entry to `js/federations.js` (find the manager ID with `https://api.leverade.com/managers?filter=name:<exact name>`), add its domain to the Worker in Cloudflare (*Settings → Domains & Routes*) and deploy. To try one locally: `npx wrangler dev --var DEFAULT_FEDERATION:<id>`. Not per federation yet: icons and the Android app (`.well-known/assetlinks.json` is Canarias' only).
+
 ## URLs (SEO)
 Each view has a real, indexable URL. Only the trailing numeric ID matters; the text is decorative and is corrected to the canonical form (301 in the Worker, `replaceState` in the app).
 
@@ -39,7 +46,7 @@ Old hash links (`#/m/<id>`, `#/?r=<id>`) are redirected by the app. URL helpers 
 Deployed as a Worker with static assets (`wrangler.jsonc`):
 - Any path without a file returns `index.html` (`not_found_handling: single-page-application`).
 - The Worker is a small [Hono](https://hono.dev) app split into modules (see *Structure*). It runs first for `/api/*`, `/calendario/*`, `/clasificacion/*`, `/partido/*`, `/sitemap.xml` and `/robots.txt` (for every path while the coming soon mode is on). For the page routes it injects `<title>`, description, canonical, Open Graph and (for matches) `SportsEvent` JSON-LD into the HTML, and builds the sitemap from the competitions in progress (cached 6 h).
-- Only `SITE_URL` (`https://voleycanariaslive.stream`) is indexable: on workers.dev and preview URLs, `robots.txt` disallows everything and pages carry `X-Robots-Tag: noindex`.
+- Only the federation's `siteUrl` (`https://voleycanariaslive.stream` for Canarias) is indexable (`SITE_URL` can override it, e.g. locally): on workers.dev and preview URLs, `robots.txt` disallows everything and pages carry `X-Robots-Tag: noindex`.
 - **API proxy (`/api/*`)**: forwards whitelisted `GET` requests (`/tournaments`, `/groups`, `/rounds`, `/matches`, `/groups/<id>/standings`) to `api.leverade.com`, identifying itself with a `VoleyCanariasLive/1.0` User-Agent, and caches each response in Cloudflare's cache so Clupik gets at most one request per TTL per Cloudflare data centre, however many users there are. Nothing runs when nobody is watching.
 
   | Request | TTL |
@@ -79,6 +86,7 @@ css/styles.css
 js/api.js   ← API client + data normalization
 js/app.js   ← router, views, polling
 js/urls.js  ← URL slugs, parsing and page titles (shared with the Worker)
+js/federations.js ← federation registry (shared with the Worker)
 worker/                      ← Cloudflare Worker (Hono)
   index.js                   ← routing only: wires middlewares and routes
   config.js                  ← constants (API URL, federation ID, User-Agent, cache times)
@@ -96,6 +104,7 @@ worker/                      ← Cloudflare Worker (Hono)
   lib/escape.js              ← HTML/XML escaping
   lib/analytics.js           ← Analytics Engine SQL API
   lib/names.js               ← competition, category and group names for the stats
+  lib/branding.js            ← federation branding of the HTML and /manifest.webmanifest
 package.json                 ← Hono and a pinned Wrangler version
 icons/
 ```

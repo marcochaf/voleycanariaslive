@@ -5,7 +5,9 @@
 //
 // Esquema del dato (dataset voley_canarias_live):
 //   blob1 vista ("calendar" | "standings" | "match")   blob2 competición   blob3 grupo
-//   blob4 jornada   blob5 partido   blob6 interna ("1" | "0")   double1 = 1   index1 = competición
+//   blob4 jornada   blob5 partido   blob6 interna ("1" | "0")   blob7 federación (js/federations.js)
+//   double1 = 1   index1 = competición
+// (Las visitas anteriores a varias federaciones no tienen blob7: son de la federación por defecto.)
 const VIEWS = new Set(['calendar', 'standings', 'match']);
 const ID = /^\d{1,12}$/;
 
@@ -24,7 +26,7 @@ export async function recordView(c) {
   // Sin el binding (p. ej. en local sin configurar) no se guarda nada, pero la app no se entera
   c.env.STATS?.writeDataPoint({
     indexes: [tournament],
-    blobs: [view, tournament, id(body.g), id(body.r), id(body.m), c.var.hasAccess ? '1' : '0'],
+    blobs: [view, tournament, id(body.g), id(body.r), id(body.m), c.var.hasAccess ? '1' : '0', c.var.fed.id],
     doubles: [1],
   });
   c.header('Cache-Control', 'no-store');

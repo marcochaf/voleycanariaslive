@@ -30,7 +30,7 @@ export async function requireAccess(c, next) {
 export async function enter(c) {
   const token = await accessToken(c.env);
   if (!token || c.req.param('key') !== c.env.PREVIEW_KEY) {
-    return c.env.COMING_SOON === 'true' ? comingSoonPage() : c.notFound();
+    return c.env.COMING_SOON === 'true' ? comingSoonPage(c.var.fed) : c.notFound();
   }
   setCookie(c, ACCESS_COOKIE, token, { ...COOKIE_OPTS, maxAge: ACCESS_MAX_AGE });
   c.header('Cache-Control', 'no-store');

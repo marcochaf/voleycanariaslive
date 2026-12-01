@@ -1,5 +1,5 @@
 // Service worker: app shell en caché (offline), datos de la API siempre de red.
-const VERSION = 'vcl-v21';
+const VERSION = 'vcl-v22';
 const SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const SHELL = [
   './js/app.js',
   './js/api.js',
   './js/urls.js',
+  './js/federations.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

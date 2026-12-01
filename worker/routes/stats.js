@@ -3,16 +3,20 @@
 import { sql, STATS_DATASET } from '../lib/analytics.js';
 import { competitionNames } from '../lib/names.js';
 import { statsPage, statsSetupPage } from '../pages/stats.js';
+import { DEFAULT_FEDERATION } from '../../js/federations.js';
 
 const PERIODS = [7, 30, 90];
 
 export async function stats(c) {
-  if (!c.env.CF_ACCOUNT_ID || !c.env.CF_API_TOKEN) return statsSetupPage();
+  const fed = c.var.fed;
+  if (!c.env.CF_ACCOUNT_ID || !c.env.CF_API_TOKEN) return statsSetupPage(fed);
 
   const days = PERIODS.includes(Number(c.req.query('dias'))) ? Number(c.req.query('dias')) : 30;
   const own = c.req.query('propias') === '1';
   // Solo valores validados arriba entran en la consulta
-  const where = `timestamp > NOW() - INTERVAL '${days}' DAY${own ? '' : " AND blob6 = '0'"}`;
+  // Solo las visitas de la federación de este dominio (las antiguas, sin federación, son de la de por defecto)
+  const fedFilter = fed.id === DEFAULT_FEDERATION ? `(blob7 = '${fed.id}' OR blob7 = '')` : `blob7 = '${fed.id}'`;
+  const where = `timestamp > NOW() - INTERVAL '${days}' DAY AND ${fedFilter}${own ? '' : " AND blob6 = '0'"}`;
   const from = `FROM ${STATS_DATASET} WHERE ${where}`;
 
   let byGroup, byView, byDay, names;
@@ -21,11 +25,11 @@ export async function stats(c) {
       sql(c.env, `SELECT blob2 AS t, blob3 AS g, SUM(_sample_interval) AS n ${from} GROUP BY t, g ORDER BY n DESC LIMIT 1000`),
       sql(c.env, `SELECT blob1 AS v, SUM(_sample_interval) AS n ${from} GROUP BY v`),
       sql(c.env, `SELECT toDate(timestamp) AS d, SUM(_sample_interval) AS n ${from} GROUP BY d ORDER BY d DESC`),
-      competitionNames().catch(() => ({ tours: new Map(), groups: new Map() })),
+      competitionNames(fed.managerId).catch(() => ({ tours: new Map(), groups: new Map() })),
     ]);
   } catch (e) {
     console.error('stats:', e?.stack || e);
-    return statsPage({ days, own, error: String(e.message || e) });
+    return statsPage({ fed, days, own, error: String(e.message || e) });
   }
 
   // Agregamos por categoría, competición y grupo a partir de las filas (competición, grupo)
@@ -45,6 +49,7 @@ export async function stats(c) {
   const sorted = (map, toRow) => [...map.entries()].map(toRow).sort((a, b) => b.n - a.n);
 
   return statsPage({
+    fed,
     days,
     own,
     total: byView.reduce((s, r) => s + (Number(r.n) || 0), 0),

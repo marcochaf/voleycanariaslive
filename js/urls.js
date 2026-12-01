@@ -2,8 +2,6 @@
 // El ID numérico del final es lo único que cuenta: el texto es decorativo y, si no coincide,
 // se corrige a la URL canónica (redirección 301 en el Worker, replaceState en la app).
 
-export const SITE_NAME = 'Voley Canarias Live';
-
 /** "Superliga Femenina [2] 2026/27" → "superliga-femenina-2-2026-27" */
 export function slugify(s) {
   return String(s ?? '')
@@ -32,9 +30,9 @@ export function parsePath(pathname) {
 /** Nombre de jornada para mostrar: la API devuelve "1", "2"… */
 export const roundLabel = (name) => (/^\d+$/.test(String(name).trim()) ? `Jornada ${String(name).trim()}` : String(name ?? ''));
 
-/** Títulos de página compartidos por la app y el Worker */
-export const titles = {
-  calendar: (tournament, group, round) => `${roundLabel(round)} · ${tournament} · ${group} — Calendario y resultados | ${SITE_NAME}`,
-  standings: (tournament, group) => `Clasificación ${tournament} · ${group} | ${SITE_NAME}`,
-  match: (home, away, tournament) => `${home} vs ${away}${tournament ? ` · ${tournament}` : ''} | ${SITE_NAME}`,
-};
+/** Títulos de página compartidos por la app y el Worker; siteName es el de la federación (js/federations.js) */
+export const pageTitles = (siteName) => ({
+  calendar: (tournament, group, round) => `${roundLabel(round)} · ${tournament} · ${group} — Calendario y resultados | ${siteName}`,
+  standings: (tournament, group) => `Clasificación ${tournament} · ${group} | ${siteName}`,
+  match: (home, away, tournament) => `${home} vs ${away}${tournament ? ` · ${tournament}` : ''} | ${siteName}`,
+});

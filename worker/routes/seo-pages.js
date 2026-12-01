@@ -1,20 +1,20 @@
 // Páginas con URL propia (/partido/…, /calendario/…, /clasificacion/…): devuelve index.html con
 // el título, la descripción, la URL canónica, Open Graph y datos estructurados de cada página,
 // para que buscadores y redes sociales la vean sin ejecutar JavaScript.
-import { SITE_NAME, calendarPath, standingsPath, matchPath, roundLabel, titles } from '../../js/urls.js';
-import { TZ } from '../config.js';
+import { calendarPath, standingsPath, matchPath, roundLabel, pageTitles } from '../../js/urls.js';
 import { api, relations } from '../lib/leverade.js';
 import { attr } from '../lib/escape.js';
+import { brandHtml } from '../lib/branding.js';
 
 const META = { match: matchMeta, calendar: calendarMeta, standings: standingsMeta };
 
 /** p = resultado de parsePath() (tipo e ID de la página) */
 export async function seoPage(c, p) {
   const url = new URL(c.req.url);
-  const { site, indexable } = c.var;
+  const { site, indexable, fed } = c.var;
   let meta, notFound = false;
   try {
-    meta = await META[p.type](p.id);
+    meta = await META[p.type](p.id, fed);
     notFound = !meta;
   } catch (e) {
     console.error(`meta ${p.type} ${p.id}:`, e?.stack || e);
@@ -29,13 +29,14 @@ export async function seoPage(c, p) {
   headers.delete('ETag');
   headers.delete('X-Robots-Tag'); // la decide el Worker, no la regla de _headers
   if (!indexable || notFound) headers.set('X-Robots-Tag', 'noindex');
-  const res = new Response(shell.body, { status: notFound ? 404 : 200, headers });
+  // Primero la marca de la federación; después, encima, el título y los metadatos de la página
+  const res = brandHtml(new Response(shell.body, { status: notFound ? 404 : 200, headers }), fed);
   if (!meta) return res;
 
   const canonical = site + meta.path;
   const tags = [
     `<link rel="canonical" href="${attr(canonical)}">`,
-    `<meta property="og:site_name" content="${attr(SITE_NAME)}">`,
+    `<meta property="og:site_name" content="${attr(fed.siteName)}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:locale" content="es_ES">`,
     `<meta property="og:title" content="${attr(meta.title)}">`,
@@ -53,7 +54,7 @@ export async function seoPage(c, p) {
     .transform(res);
 }
 
-async function matchMeta(id) {
+async function matchMeta(id, fed) {
   const doc = await api(`/matches?filter=id:${id}&include=teams,results,facility,round.group.tournament`);
   const m = doc.data?.[0];
   if (!m) return null;
@@ -91,7 +92,7 @@ async function matchMeta(id) {
 
   return {
     path: matchPath(home, away, id),
-    title: titles.match(home, away, t),
+    title: pageTitles(fed.siteName).match(home, away, t),
     description,
     jsonld: {
       '@context': 'https://schema.org',
@@ -99,18 +100,18 @@ async function matchMeta(id) {
       name: `${home} vs ${away}`,
       sport: 'Voleibol',
       description,
-      startDate: ymd ? (hasTime ? `${ymd}T${hm}:00${tzOffset(ymd, hm)}` : ymd) : undefined,
+      startDate: ymd ? (hasTime ? `${ymd}T${hm}:00${tzOffset(ymd, hm, fed.tz)}` : ymd) : undefined,
       eventStatus: `https://schema.org/${a.canceled ? 'EventCancelled' : a.postponed ? 'EventPostponed' : 'EventScheduled'}`,
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       location,
       homeTeam: { '@type': 'SportsTeam', name: home },
       awayTeam: { '@type': 'SportsTeam', name: away },
-      organizer: { '@type': 'SportsOrganization', name: 'Federación Canaria de Voleibol' },
+      organizer: { '@type': 'SportsOrganization', name: fed.federation },
     },
   };
 }
 
-async function calendarMeta(id) {
+async function calendarMeta(id, fed) {
   const doc = await api(`/rounds?filter=id:${id}&include=group.tournament`);
   const r = doc.data?.[0];
   if (!r) return null;
@@ -119,12 +120,12 @@ async function calendarMeta(id) {
   const tn = t?.attributes.name || '', gn = g?.attributes.name || '', rn = r.attributes.name;
   return {
     path: calendarPath(tn, gn, id),
-    title: titles.calendar(tn, gn, rn),
-    description: `Partidos, horarios, pabellones y resultados de la ${roundLabel(rn)} de ${tn} (${gn}). Marcadores en directo de la Federación Canaria de Voleibol.`,
+    title: pageTitles(fed.siteName).calendar(tn, gn, rn),
+    description: `Partidos, horarios, pabellones y resultados de la ${roundLabel(rn)} de ${tn} (${gn}). Marcadores en directo de la ${fed.federation}.`,
   };
 }
 
-async function standingsMeta(id) {
+async function standingsMeta(id, fed) {
   const doc = await api(`/groups?filter=id:${id}&include=tournament`);
   const g = doc.data?.[0];
   if (!g) return null;
@@ -132,14 +133,14 @@ async function standingsMeta(id) {
   const tn = t?.attributes.name || '', gn = g.attributes.name;
   return {
     path: standingsPath(tn, gn, id),
-    title: titles.standings(tn, gn),
+    title: pageTitles(fed.siteName).standings(tn, gn),
     description: `Clasificación actualizada de ${tn} (${gn}): puntos, partidos jugados, ganados y perdidos, y sets y puntos a favor y en contra.`,
   };
 }
 
-/** Desfase horario de Canarias en esa fecha: "+00:00" (invierno) o "+01:00" (verano) */
-function tzOffset(ymd, hm) {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'longOffset' })
+/** Desfase horario de la zona de la federación en esa fecha, p. ej. "+00:00" o "+01:00" en Canarias */
+function tzOffset(ymd, hm, tz) {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' })
     .formatToParts(new Date(`${ymd}T${hm}:00Z`)).find((x) => x.type === 'timeZoneName')?.value || 'GMT';
   return name === 'GMT' ? '+00:00' : name.replace('GMT', '');
 }

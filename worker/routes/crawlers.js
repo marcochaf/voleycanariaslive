@@ -1,6 +1,6 @@
 // /robots.txt y /sitemap.xml
 import { calendarPath, standingsPath } from '../../js/urls.js';
-import { MANAGER_ID, SITEMAP_CACHE_S } from '../config.js';
+import { SITEMAP_CACHE_S } from '../config.js';
 import { api, apiAll } from '../lib/leverade.js';
 import { xmlEsc } from '../lib/escape.js';
 
@@ -11,7 +11,8 @@ export function robots(c) {
 }
 
 export async function sitemap(c) {
-  const { site } = c.var;
+  const { site, fed } = c.var;
+  const MANAGER_ID = fed.managerId;
   const cache = caches.default;
   const key = new Request(new URL('/sitemap.xml', site));
   const hit = await cache.match(key);

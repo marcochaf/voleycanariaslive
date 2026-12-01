@@ -17,5 +17,5 @@ export async function comingSoon(c, next) {
     c.header('X-Robots-Tag', 'noindex');
     return c.json({ error: 'no disponible' }, 403);
   }
-  return comingSoonPage();
+  return comingSoonPage(c.var.fed);
 }
