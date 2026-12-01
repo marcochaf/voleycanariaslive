@@ -2,6 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "voleycanariaslive",
   "compatibility_date": "2026-11-23",
+  // URLs de preview desactivadas mientras la web está cerrada: las previews antiguas servían la web
+  // completa sin «Próximamente». Para usar `wrangler versions upload --preview-alias`, ponerlo a true.
+  "preview_urls": false,
   // Worker que añade título, descripción y datos para buscadores a cada página (ver worker/index.js)
   "main": "worker/index.js",
   // Sitio estático: Cloudflare sirve los ficheros de esta carpeta (ver .assetsignore)

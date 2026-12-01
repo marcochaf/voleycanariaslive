@@ -62,6 +62,7 @@ npx wrangler dev --var SITE_URL:http://localhost:8787   # then open http://local
 Needs the Worker (not a plain static server) so that `/calendario/…` and similar paths resolve. The service worker only works over HTTPS or localhost.
 
 ## Deploying
+Preview URLs are currently disabled (`"preview_urls": false` in `wrangler.jsonc`) so nothing bypasses the coming soon page; set it to `true` and deploy before using a preview.
 ```bash
 npx wrangler versions upload --preview-alias <branch>   # preview, does not touch production
 npx wrangler deploy                                     # production
