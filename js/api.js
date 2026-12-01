@@ -310,6 +310,7 @@ function normalizeMatch(m, rel) {
     group: group?.attributes.name || '',
     tournament: tournament?.attributes.name || '',
     groupId: group?.id || null,
+    tournamentId: tournament?.id || null,
     facility: normalizeFacility(facility),
     updatedAt: a.updated_at,
   };

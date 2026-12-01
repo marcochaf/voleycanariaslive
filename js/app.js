@@ -91,6 +91,19 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && resumeFn) resumeFn();
 });
 
+// ---------- estadísticas anónimas ----------
+// Avisa al Worker de cada vista abierta (jornada, clasificación o partido) para saber qué se sigue más.
+// Solo se envían identificadores de competición, grupo, jornada y partido: nada que identifique al usuario.
+let lastTracked = '';
+function trackView(view, ids) {
+  const key = `${view}:${ids.t}:${ids.g || ''}:${ids.r || ''}:${ids.m || ''}`;
+  if (key === lastTracked || !ids.t) return; // misma vista (refrescos, cambios de URL sin cambiar de vista)
+  lastTracked = key;
+  try {
+    navigator.sendBeacon?.('/api/view', JSON.stringify({ v: view, ...ids }));
+  } catch {}
+}
+
 // ---------- router ----------
 // Rutas reales (indexables): /calendario/…/{roundId}, /clasificacion/…/{groupId}, /partido/…/{matchId}
 function route() {
@@ -290,8 +303,13 @@ async function renderHome(opts = {}) {
     const g = groupsCache.get($tour.value)?.find((x) => x.id === $group.value);
     const r = rounds.find((x) => x.id === $round.value);
     let path = '/', title = SITE_NAME;
-    if (t && g && tab === 'standings') { path = standingsPath(t.name, g.name, g.id); title = titles.standings(t.name, g.name); }
-    else if (t && g && r) { path = calendarPath(t.name, g.name, r.id); title = titles.calendar(t.name, g.name, r.name); }
+    if (t && g && tab === 'standings') {
+      path = standingsPath(t.name, g.name, g.id); title = titles.standings(t.name, g.name);
+      trackView('standings', { t: t.id, g: g.id });
+    } else if (t && g && r) {
+      path = calendarPath(t.name, g.name, r.id); title = titles.calendar(t.name, g.name, r.name);
+      trackView('calendar', { t: t.id, g: g.id, r: r.id });
+    }
     lastHome = path;
     if (path !== location.pathname) history.replaceState(null, '', path);
     document.title = title;
@@ -425,6 +443,7 @@ async function renderScoreboard(id) {
       return;
     }
     paintScoreboard(m, prev);
+    if (!prev) trackView('match', { t: m.tournamentId, g: m.groupId, r: m.roundId, m: m.id });
     prev = m;
     if (m.status === 'live') {
       if (!wakeLock) requestWakeLock();

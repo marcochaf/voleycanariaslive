@@ -15,9 +15,11 @@
     "not_found_handling": "single-page-application",
     // Mientras COMING_SOON sea "true", todo pasa por el Worker para poder cerrar la web
     // (cada fichero cuenta para el cupo diario, pero solo entra quien tiene acceso).
-    // Al abrir la web, volver a la lista: ["/api/*", "/calendario/*", "/clasificacion/*", "/partido/*", "/sitemap.xml", "/robots.txt"]
+    // Al abrir la web, volver a la lista: ["/api/*", "/calendario/*", "/clasificacion/*", "/partido/*", "/sitemap.xml", "/robots.txt", "/access/*", "/exit", "/stats"]
     "run_worker_first": true
   },
+  // Estadísticas anónimas de visitas (POST /api/view → /stats). Ver worker/routes/views.js
+  "analytics_engine_datasets": [{ "binding": "STATS", "dataset": "vcl_views" }],
   "vars": {
     // Dominio que se indexa; en workers.dev y en las previews se responde con noindex
     "SITE_URL": "https://voleycanariaslive.stream",
@@ -27,6 +29,8 @@
     // Web cerrada al público con una página «Próximamente» hasta tener permiso de la Federación.
     // Acceso propio: visitar /access/<PREVIEW_KEY> (secreto: npx wrangler secret put PREVIEW_KEY); /exit lo quita.
     // Para abrirla: "false" y restaurar la lista de run_worker_first
-    "COMING_SOON": "true"
+    "COMING_SOON": "true",
+    // Cuenta de Cloudflare para consultar las estadísticas; el token va como secreto (CF_API_TOKEN)
+    "CF_ACCOUNT_ID": "e9a5f77f92cefcbd56c306511770aee0"
   }
 }

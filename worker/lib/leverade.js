@@ -8,16 +8,22 @@ export async function api(path) {
   return res.json();
 }
 
-/** Recorre la paginación (page[size] máx. 100) */
-export async function apiAll(path) {
+/** Recorre la paginación (page[size] máx. 100) y devuelve { data, included } de todas las páginas */
+export async function apiAllDoc(path) {
   const sep = path.includes('?') ? '&' : '?';
-  let page = 1, data = [];
+  let page = 1, data = [], included = [];
   for (;;) {
     const doc = await api(`${path}${sep}page[size]=100&page[number]=${page}`);
     data = data.concat(doc.data || []);
-    if (!doc.links?.next || (doc.data || []).length < 100) return data;
+    included = included.concat(doc.included || []);
+    if (!doc.links?.next || (doc.data || []).length < 100) return { data, included };
     page++;
   }
+}
+
+/** Como apiAllDoc, pero solo los datos */
+export async function apiAll(path) {
+  return (await apiAllDoc(path)).data;
 }
 
 /** Resuelve las relaciones JSON:API de un documento usando `included` */

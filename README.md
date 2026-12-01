@@ -53,6 +53,8 @@ Deployed as a Worker with static assets (`wrangler.jsonc`):
   Responses carry `X-Cache: HIT|MISS`. The cache only works on the custom domain (always `MISS` on workers.dev, previews and `wrangler dev`).
 - **Free plan budget**: every `/api` request counts towards the 100,000 Worker requests/day, even when served from cache. A live viewer polls every 5 s (12/min), so the daily budget is roughly 8,300 viewer-minutes of live scoreboard. If the Worker fails (quota exhausted, 429/5xx or network error), `js/api.js` falls back to calling `api.leverade.com` directly for 10 minutes before trying the Worker again.
 - **Coming soon mode (`COMING_SOON = "true"`, current setting)**: the site is closed to the public until the Federation gives permission. Everyone sees a "Próximamente" page and `/api/*` answers 403, so nobody else generates requests to Clupik. To get in, visit `/access/<PREVIEW_KEY>` once: it sets a one-year cookie (`vcl_access`, a hash of the key) and the full site works as usual; `/exit` removes it. The key is a Worker secret (`npx wrangler secret put PREVIEW_KEY`), never in the repo. Icons, `/.well-known/` (Android app) and `robots.txt` stay public. While closed, `run_worker_first` is `true` (every file goes through the Worker); to reopen, set `COMING_SOON` to `"false"` and restore the route list noted in `wrangler.jsonc`.
+- **Anonymous statistics**: when a matchday, standings table or match is opened, the app sends `POST /api/view` with only the competition, group, round and match IDs (no IP, cookie or user identifier, so no consent banner is needed). The Worker writes it to Workers Analytics Engine (dataset `vcl_views`, binding `STATS`; free plan: 100,000 data points/day). Visits made with the owner's access cookie are flagged as internal and excluded by default.
+- **Private stats page (`/stats`)**: only with the access cookie (`/access/<key>`), whether the site is open or closed; otherwise 404. Shows visits by category, competition and group for the last 7/30/90 days. It queries the Analytics Engine SQL API, which needs `CF_ACCOUNT_ID` (in `wrangler.jsonc`) and the secret `CF_API_TOKEN` (a custom API token with *Account Analytics: Read*: `npx wrangler secret put CF_API_TOKEN`). Names are resolved from the API at query time, so only IDs are stored.
 - While `ALLOW_INDEXING` is `"false"` (current setting), the main domain is blocked too: `robots.txt` disallows everything and every page carries `X-Robots-Tag: noindex` (Worker pages from the Worker, static ones from the `/*` rule in `_headers`). To let search engines in, set it to `"true"` **and** remove that rule from `_headers`.
 
 ## Running locally
@@ -81,13 +83,19 @@ worker/                      ← Cloudflare Worker (Hono)
   index.js                   ← routing only: wires middlewares and routes
   config.js                  ← constants (API URL, federation ID, User-Agent, cache times)
   middleware/site.js         ← canonical domain and whether pages are indexable
-  middleware/coming-soon.js  ← coming soon gate, /access/<key> and /exit
+  middleware/access.js       ← owner access: /access/<key>, /exit, requireAccess
+  middleware/coming-soon.js  ← coming soon gate
   pages/coming-soon.js       ← the "Próximamente" page
+  pages/stats.js             ← the private stats page
   routes/api-proxy.js        ← /api/* proxy to Clupik with shared cache
   routes/seo-pages.js        ← meta tags for /partido, /calendario, /clasificacion
   routes/crawlers.js         ← robots.txt and sitemap.xml
+  routes/views.js            ← POST /api/view (anonymous statistics)
+  routes/stats.js            ← /stats (queries Analytics Engine)
   lib/leverade.js            ← Worker's own API calls (pagination, JSON:API relations)
   lib/escape.js              ← HTML/XML escaping
+  lib/analytics.js           ← Analytics Engine SQL API
+  lib/names.js               ← competition, category and group names for the stats
 package.json                 ← Hono and a pinned Wrangler version
 icons/
 ```
