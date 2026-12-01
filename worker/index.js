@@ -21,7 +21,7 @@ export default {
     // Las páginas estáticas (/, …) llevan noindex desde _headers: hay que quitarlo de allí al reactivar.
     const indexable = url.origin === site && env.ALLOW_INDEXING !== 'false';
 
-    // Web cerrada al público (página «Próximamente»); se entra por /acceso/<PREVIEW_KEY>
+    // Web cerrada al público (página «Próximamente»); se entra por /access/<PREVIEW_KEY>
     if (env.COMING_SOON === 'true') {
       const gated = await comingSoonGate(request, env, url);
       if (gated) return gated;
@@ -39,7 +39,7 @@ export default {
 
 // ---------- «Próximamente» (web cerrada al público) ----------
 // Con COMING_SOON = "true" solo ve la web quien tenga la cookie de acceso, que se obtiene visitando
-// /acceso/<PREVIEW_KEY> (secreto de Cloudflare: npx wrangler secret put PREVIEW_KEY). /salir la borra.
+// /access/<PREVIEW_KEY> (secreto de Cloudflare: npx wrangler secret put PREVIEW_KEY). /exit la borra.
 // Sin cookie, /api/* no responde, así que nadie más genera consultas a Clupik.
 const ACCESS_COOKIE = 'vcl_access';
 const ACCESS_MAX_AGE = 365 * 24 * 3600;
@@ -52,11 +52,11 @@ async function comingSoonGate(request, env, url) {
   const token = key ? await sha256Hex(`vcl-access:${key}`) : null;
   const cookie = `${ACCESS_COOKIE}=%s; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=%d`;
 
-  if (url.pathname.startsWith('/acceso/')) {
-    if (!token || url.pathname.slice('/acceso/'.length) !== key) return comingSoonPage();
+  if (url.pathname.startsWith('/access/')) {
+    if (!token || url.pathname.slice('/access/'.length) !== key) return comingSoonPage();
     return new Response(null, { status: 302, headers: { Location: '/', 'Set-Cookie': cookie.replace('%s', token).replace('%d', ACCESS_MAX_AGE), 'Cache-Control': 'no-store' } });
   }
-  if (url.pathname === '/salir') {
+  if (url.pathname === '/exit') {
     return new Response(null, { status: 302, headers: { Location: '/', 'Set-Cookie': cookie.replace('%s', '').replace('%d', 0), 'Cache-Control': 'no-store' } });
   }
   if (token && readCookie(request, ACCESS_COOKIE) === token) return null; // acceso concedido

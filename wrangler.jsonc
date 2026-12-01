@@ -22,7 +22,7 @@
     // Para que Google indexe: "true" aquí y quitar el bloque X-Robots-Tag de _headers
     "ALLOW_INDEXING": "false",
     // Web cerrada al público con una página «Próximamente» hasta tener permiso de la Federación.
-    // Acceso propio: visitar /acceso/<PREVIEW_KEY> (secreto: npx wrangler secret put PREVIEW_KEY); /salir lo quita.
+    // Acceso propio: visitar /access/<PREVIEW_KEY> (secreto: npx wrangler secret put PREVIEW_KEY); /exit lo quita.
     // Para abrirla: "false" y restaurar la lista de run_worker_first
     "COMING_SOON": "true"
   }
