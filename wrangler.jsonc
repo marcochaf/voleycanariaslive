@@ -19,7 +19,7 @@
     "run_worker_first": true
   },
   // Estadísticas anónimas de visitas (POST /api/view → /stats). Ver worker/routes/views.js
-  "analytics_engine_datasets": [{ "binding": "STATS", "dataset": "vcl_views" }],
+  "analytics_engine_datasets": [{ "binding": "STATS", "dataset": "voley_canarias_live" }],
   "vars": {
     // Dominio que se indexa; en workers.dev y en las previews se responde con noindex
     "SITE_URL": "https://voleycanariaslive.stream",

@@ -3,7 +3,7 @@
 // ni identificador; solo qué se vio. Así no hace falta pedir consentimiento de cookies.
 // Las visitas de quien tiene acceso (el propietario) se marcan como internas para poder excluirlas.
 //
-// Esquema del dato (dataset vcl_views):
+// Esquema del dato (dataset voley_canarias_live):
 //   blob1 vista ("calendar" | "standings" | "match")   blob2 competición   blob3 grupo
 //   blob4 jornada   blob5 partido   blob6 interna ("1" | "0")   double1 = 1   index1 = competición
 const VIEWS = new Set(['calendar', 'standings', 'match']);
