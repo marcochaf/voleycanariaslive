@@ -7,9 +7,8 @@
   "preview_urls": false,
   // Worker que añade título, descripción y datos para buscadores a cada página (ver worker/index.js)
   "main": "worker/index.js",
-  // Sitio estático: Cloudflare sirve los ficheros de esta carpeta (ver .assetsignore)
+  // Web compilada por Vite (@cloudflare/vite-plugin pone la carpeta de salida: dist/client)
   "assets": {
-    "directory": ".",
     "binding": "ASSETS",
     // Cualquier ruta sin fichero (/calendario/…, /partido/…) devuelve index.html y la app la interpreta
     "not_found_handling": "single-page-application",
