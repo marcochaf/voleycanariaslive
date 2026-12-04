@@ -547,6 +547,7 @@ function paintScoreboard(m, prev) {
     <footer class="sb-foot">
       ${scheduled ? '' : `<span>📅 ${esc(fmtDayLong(m.date))} · ${m.time ? esc(m.time) : TBD}</span>
       ${m.facility ? venueBlock(m.facility) : ''}`}
+      <span class="sb-credit">Datos de <a href="https://clupik.com/?utm_source=voleycanariaslive&utm_medium=referral&utm_campaign=scoreboard" target="_blank" rel="noopener">Clupik</a></span>
       <span class="sb-updated">${live ? '<i class="dot"></i> Actualizado ' + now : 'Actualizado ' + now}</span>
     </footer>
   </section>`;

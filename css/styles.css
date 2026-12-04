@@ -202,6 +202,9 @@ button { font: inherit; color: inherit; }
 
 .sb-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; margin-top: 20px; color: var(--muted); font-size: 13px; position: relative; }
 .sb-foot a { color: var(--accent2); }
+.sb-credit { font-size: 12px; opacity: .8; }
+.credits .credit-link { color: inherit; text-decoration: underline; }
+.credits .credit-link:hover { color: var(--text); }
 /* Por jugar, el pie queda sin contenido visible: que no deje hueco */
 .status-scheduled .sb-foot { margin-top: 0; }
 /* Oculto de momento (se mantiene en el HTML por si se recupera) */

@@ -1,5 +1,5 @@
 // Service worker: app shell en caché (offline), datos de la API siempre de red.
-const VERSION = 'vcl-v22';
+const VERSION = 'vcl-v23';
 const SHELL = [
   './',
   './index.html',
