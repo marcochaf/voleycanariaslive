@@ -33,5 +33,23 @@
     "COMING_SOON": "true",
     // Cuenta de Cloudflare para consultar las estadísticas; el token va como secreto (CF_API_TOKEN)
     "CF_ACCOUNT_ID": "e9a5f77f92cefcbd56c306511770aee0"
+  },
+  // Entorno de pruebas: otro Worker (voleycanariaslive-staging) en workers.dev, sin tocar producción.
+  //   npm run deploy:staging                                        compila y despliega
+  //   npx wrangler secret put PREVIEW_KEY --name voleycanariaslive-staging   clave de acceso propia
+  // Las variables y los bindings no se heredan del nivel superior: se repiten aquí.
+  // Sin STATS: las visitas de staging no se guardan (no mezcla datos con producción) y /stats queda sin configurar.
+  // En workers.dev la caché del proxy /api no funciona: cada consulta llega a Clupik.
+  "env": {
+    "staging": {
+      "name": "voleycanariaslive-staging",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "DEFAULT_FEDERATION": "canarias",
+        "ALLOW_INDEXING": "false",
+        "COMING_SOON": "true"
+      }
+    }
   }
 }

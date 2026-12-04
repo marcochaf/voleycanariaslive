@@ -100,6 +100,13 @@ npm run build && npx wrangler versions upload --preview-alias <branch>   # previ
 npm run deploy                                                           # build + production
 ```
 
+**Staging** (`env.staging` in `wrangler.jsonc`): a separate Worker, `voleycanariaslive-staging`, on workers.dev with the coming soon gate on and no analytics dataset (its visits are not stored). It has its own access key:
+```bash
+npm run deploy:staging                                              # CLOUDFLARE_ENV=staging build + deploy
+npx wrangler secret put PREVIEW_KEY --name voleycanariaslive-staging # once; then open /access/<key> on the workers.dev URL
+```
+The environment is chosen at build time (`CLOUDFLARE_ENV`), so always deploy through the npm scripts: `npm run deploy` rebuilds for production.
+
 ## Structure
 ```
 index.html                   ← Vite entry; the Worker rewrites lang, title, description and colours

@@ -8,7 +8,9 @@
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
     "test": "vitest run",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "build:staging": "tsc -p . && CLOUDFLARE_ENV=staging vite build",
+    "deploy:staging": "npm run build:staging && wrangler deploy"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
