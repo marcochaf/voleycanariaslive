@@ -1,5 +1,6 @@
 // Página privada de estadísticas (/stats). HTML generado en el Worker, sin JavaScript.
-import { standingsPath } from '../../js/urls.js';
+import { standingsPath } from '../../src/shared/urls.ts';
+import { DEFAULT_LANG } from '../../src/shared/i18n/index.ts';
 import { attr } from '../lib/escape.js';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -27,7 +28,7 @@ export function statsPage({ fed, days, own, error, total = 0, byView = {}, categ
     </div>
     ${table('Categorías', ['Categoría', 'Visitas', '%'], categories.map((r) => `<tr><td>${esc(r.name)}</td><td class="r">${num(r.n)}</td><td class="r">${pct(r.n, total)}</td></tr>`))}
     ${table('Competiciones', ['Competición', 'Visitas', '%'], tournaments.slice(0, 30).map((r) => `<tr><td>${esc(r.name)}${r.category ? `<small>${esc(r.category)}</small>` : ''}</td><td class="r">${num(r.n)}</td><td class="r">${pct(r.n, total)}</td></tr>`))}
-    ${table('Grupos', ['Grupo', 'Visitas', '%'], groups.slice(0, 50).map((r) => `<tr><td><a href="${attr(standingsPath(r.tournament, r.name, r.id))}">${esc(r.name)}</a><small>${esc(r.tournament)}</small></td><td class="r">${num(r.n)}</td><td class="r">${pct(r.n, total)}</td></tr>`))}
+    ${table('Grupos', ['Grupo', 'Visitas', '%'], groups.slice(0, 50).map((r) => `<tr><td><a href="${attr(standingsPath(DEFAULT_LANG, r.tournament, r.name, r.id))}">${esc(r.name)}</a><small>${esc(r.tournament)}</small></td><td class="r">${num(r.n)}</td><td class="r">${pct(r.n, total)}</td></tr>`))}
     ${table('Visitas por día', ['Día', 'Visitas'], daily.map((r) => `<tr><td>${esc(new Date(r.day + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }))}</td><td class="r">${num(r.n)}</td></tr>`))}`;
 
   return html(fed, `

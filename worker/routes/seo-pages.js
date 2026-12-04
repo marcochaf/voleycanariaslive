@@ -1,20 +1,31 @@
-// Páginas con URL propia (/partido/…, /calendario/…, /clasificacion/…): devuelve index.html con
-// el título, la descripción, la URL canónica, Open Graph y datos estructurados de cada página,
-// para que buscadores y redes sociales la vean sin ejecutar JavaScript.
-import { calendarPath, standingsPath, matchPath, roundLabel, pageTitles } from '../../js/urls.js';
+// Páginas con URL propia (/<idioma>/match/…, /<idioma>/calendar/…, /<idioma>/standings/…): devuelve index.html
+// con el título, la descripción, la URL canónica, las versiones en otros idiomas (hreflang), Open Graph
+// y datos estructurados de cada página, para que buscadores y redes sociales la vean sin ejecutar JavaScript.
+// Las URLs antiguas sin idioma (/partido/…) llegan con lang "es" y se redirigen a la canónica.
+import { calendarPath, standingsPath, matchPath, roundLabel, pageTitles, withLang } from '../../src/shared/urls.ts';
+import { LANGS, DEFAULT_LANG, LOCALES, OG_LOCALES, MESSAGES } from '../../src/shared/i18n/index.ts';
 import { api, relations } from '../lib/leverade.js';
 import { attr } from '../lib/escape.js';
 import { brandHtml } from '../lib/branding.js';
 
 const META = { match: matchMeta, calendar: calendarMeta, standings: standingsMeta };
 
-/** p = resultado de parsePath() (tipo e ID de la página) */
+/** Enlaces a la misma página en cada idioma; x-default es la versión en el idioma por defecto */
+export function alternateLinks(site, path) {
+  return [
+    ...LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${attr(site + withLang(path, l))}">`),
+    `<link rel="alternate" hreflang="x-default" href="${attr(site + withLang(path, DEFAULT_LANG))}">`,
+  ];
+}
+
+/** p = resultado de parsePath() (tipo, idioma e ID de la página) */
 export async function seoPage(c, p) {
   const url = new URL(c.req.url);
   const { site, indexable, fed } = c.var;
+  const lang = p.lang;
   let meta, notFound = false;
   try {
-    meta = await META[p.type](p.id, fed);
+    meta = await META[p.type](p.id, fed, lang);
     notFound = !meta;
   } catch (e) {
     console.error(`meta ${p.type} ${p.id}:`, e?.stack || e);
@@ -30,15 +41,17 @@ export async function seoPage(c, p) {
   headers.delete('X-Robots-Tag'); // la decide el Worker, no la regla de _headers
   if (!indexable || notFound) headers.set('X-Robots-Tag', 'noindex');
   // Primero la marca de la federación; después, encima, el título y los metadatos de la página
-  const res = brandHtml(new Response(shell.body, { status: notFound ? 404 : 200, headers }), fed);
+  const res = brandHtml(new Response(shell.body, { status: notFound ? 404 : 200, headers }), fed, lang);
   if (!meta) return res;
 
   const canonical = site + meta.path;
   const tags = [
     `<link rel="canonical" href="${attr(canonical)}">`,
+    ...alternateLinks(site, meta.path),
     `<meta property="og:site_name" content="${attr(fed.siteName)}">`,
     `<meta property="og:type" content="website">`,
-    `<meta property="og:locale" content="es_ES">`,
+    `<meta property="og:locale" content="${OG_LOCALES[lang]}">`,
+    ...LANGS.filter((l) => l !== lang).map((l) => `<meta property="og:locale:alternate" content="${OG_LOCALES[l]}">`),
     `<meta property="og:title" content="${attr(meta.title)}">`,
     `<meta property="og:description" content="${attr(meta.description)}">`,
     `<meta property="og:url" content="${attr(canonical)}">`,
@@ -54,14 +67,15 @@ export async function seoPage(c, p) {
     .transform(res);
 }
 
-async function matchMeta(id, fed) {
+async function matchMeta(id, fed, lang) {
+  const tx = MESSAGES[lang];
   const doc = await api(`/matches?filter=id:${id}&include=teams,results,facility,round.group.tournament`);
   const m = doc.data?.[0];
   if (!m) return null;
   const rel = relations(doc);
   const a = m.attributes;
   const teams = rel(m, 'teams');
-  const teamName = (tid) => teams.find((t) => t.id === tid)?.attributes.name || 'Por determinar';
+  const teamName = (tid) => teams.find((t) => t.id === tid)?.attributes.name || tx.tbdTeam;
   const homeId = m.meta?.home_team, awayId = m.meta?.away_team;
   const home = teamName(homeId), away = teamName(awayId);
   const round = rel(m, 'round'), group = round && rel(round, 'group'), tournament = group && rel(group, 'tournament');
@@ -71,18 +85,18 @@ async function matchMeta(id, fed) {
   const when = (a.datetime || a.date || '').replace('T', ' ');
   const ymd = when.slice(0, 10), hm = when.slice(11, 16);
   const hasTime = hm && hm !== '00:00';
-  const day = ymd ? new Date(ymd + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const day = ymd ? new Date(ymd + 'T12:00:00Z').toLocaleDateString(LOCALES[lang], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
 
   // Resultado en sets (resultados del partido, sin periodo)
   const res = rel(m, 'results').filter((x) => !x.relationships?.period?.data);
   const sets = (tid) => res.find((x) => x.relationships?.team?.data?.id === tid)?.attributes.value;
   const score = a.finished && sets(homeId) != null ? `${sets(homeId)}-${sets(awayId)}` : '';
 
-  const place = facility?.name ? ` en ${facility.name}${facility.city ? ` (${facility.city})` : ''}` : '';
-  const ctxTxt = [t, g, r && roundLabel(r)].filter(Boolean).join(', ');
+  const place = facility?.name ? tx.seo.place(facility.name, facility.city || '') : '';
+  const ctxTxt = [t, g, r && roundLabel(r, lang)].filter(Boolean).join(', ');
   const description = score
-    ? `Resultado ${home} ${score} ${away}, ${ctxTxt}. Jugado el ${day}${place}. Marcador set a set.`
-    : `${home} vs ${away}, ${ctxTxt}: ${day}${hasTime ? ` a las ${hm}` : ''}${place}. Sigue el marcador en directo.`;
+    ? tx.seo.matchResult(home, score, away, ctxTxt, day, place)
+    : tx.seo.matchPreview(home, away, ctxTxt, day, hasTime ? hm : '', place);
 
   const location = facility?.name ? {
     '@type': 'Place',
@@ -91,14 +105,14 @@ async function matchMeta(id, fed) {
   } : undefined;
 
   return {
-    path: matchPath(home, away, id),
-    title: pageTitles(fed.siteName).match(home, away, t),
+    path: matchPath(lang, home, away, id),
+    title: pageTitles(lang, fed.siteName).match(home, away, t),
     description,
     jsonld: {
       '@context': 'https://schema.org',
       '@type': 'SportsEvent',
       name: `${home} vs ${away}`,
-      sport: 'Voleibol',
+      sport: tx.seo.sport,
       description,
       startDate: ymd ? (hasTime ? `${ymd}T${hm}:00${tzOffset(ymd, hm, fed.tz)}` : ymd) : undefined,
       eventStatus: `https://schema.org/${a.canceled ? 'EventCancelled' : a.postponed ? 'EventPostponed' : 'EventScheduled'}`,
@@ -111,7 +125,7 @@ async function matchMeta(id, fed) {
   };
 }
 
-async function calendarMeta(id, fed) {
+async function calendarMeta(id, fed, lang) {
   const doc = await api(`/rounds?filter=id:${id}&include=group.tournament`);
   const r = doc.data?.[0];
   if (!r) return null;
@@ -119,22 +133,22 @@ async function calendarMeta(id, fed) {
   const g = rel(r, 'group'), t = g && rel(g, 'tournament');
   const tn = t?.attributes.name || '', gn = g?.attributes.name || '', rn = r.attributes.name;
   return {
-    path: calendarPath(tn, gn, id),
-    title: pageTitles(fed.siteName).calendar(tn, gn, rn),
-    description: `Partidos, horarios, pabellones y resultados de la ${roundLabel(rn)} de ${tn} (${gn}). Marcadores en directo de la ${fed.federation}.`,
+    path: calendarPath(lang, tn, gn, id),
+    title: pageTitles(lang, fed.siteName).calendar(tn, gn, rn),
+    description: MESSAGES[lang].seo.calendarDescription(roundLabel(rn, lang), tn, gn, fed.federation),
   };
 }
 
-async function standingsMeta(id, fed) {
+async function standingsMeta(id, fed, lang) {
   const doc = await api(`/groups?filter=id:${id}&include=tournament`);
   const g = doc.data?.[0];
   if (!g) return null;
   const t = relations(doc)(g, 'tournament');
   const tn = t?.attributes.name || '', gn = g.attributes.name;
   return {
-    path: standingsPath(tn, gn, id),
-    title: pageTitles(fed.siteName).standings(tn, gn),
-    description: `Clasificación actualizada de ${tn} (${gn}): puntos, partidos jugados, ganados y perdidos, y sets y puntos a favor y en contra.`,
+    path: standingsPath(lang, tn, gn, id),
+    title: pageTitles(lang, fed.siteName).standings(tn, gn),
+    description: MESSAGES[lang].seo.standingsDescription(tn, gn),
   };
 }
 

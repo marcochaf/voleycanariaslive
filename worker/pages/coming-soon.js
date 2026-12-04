@@ -1,7 +1,7 @@
 // Página «Próximamente» que ve el público mientras la web está cerrada (ver middleware/coming-soon.js)
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** fed: federación del dominio (js/federations.js) */
+/** fed: federación del dominio (src/shared/federations.ts) */
 export function comingSoonPage(fed) {
   return new Response(comingSoonHtml(fed), {
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },

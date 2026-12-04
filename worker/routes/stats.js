@@ -3,7 +3,7 @@
 import { sql, STATS_DATASET } from '../lib/analytics.js';
 import { competitionNames } from '../lib/names.js';
 import { statsPage, statsSetupPage } from '../pages/stats.js';
-import { DEFAULT_FEDERATION } from '../../js/federations.js';
+import { DEFAULT_FEDERATION } from '../../src/shared/federations.ts';
 
 const PERIODS = [7, 30, 90];
 

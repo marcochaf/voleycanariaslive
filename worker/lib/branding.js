@@ -1,23 +1,21 @@
-// Personalización por federación: el HTML de la app (textos data-fed, título, descripción, colores)
+// Personalización por federación e idioma: el HTML de la app (idioma, título, descripción, colores)
 // y el manifiesto de la app instalable. La federación sale del dominio (middleware/site.js).
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// La cabecera y el pie los pinta la app (React) con la federación de <html data-federation>.
+import { MESSAGES, DEFAULT_LANG } from '../../src/shared/i18n/index.ts';
 
-export const siteDescription = (fed) => `Marcadores en directo de los partidos de la ${fed.federation}`;
+export const siteDescription = (fed, lang = DEFAULT_LANG) => MESSAGES[lang].seo.siteDescription(fed.federation);
 
-/** Aplica la marca de la federación a una respuesta HTML de la app */
-export function brandHtml(res, fed) {
+/** Aplica la marca de la federación y el idioma a una respuesta HTML de la app */
+export function brandHtml(res, fed, lang = DEFAULT_LANG) {
   const colors = fed.colors
     ? `<style>:root{${fed.colors.accent ? `--accent:${fed.colors.accent};` : ''}${fed.colors.accent2 ? `--accent2:${fed.colors.accent2};` : ''}}</style>`
     : '';
   return new HTMLRewriter()
-    .on('html', { element: (el) => el.setAttribute('data-federation', fed.id) })
+    .on('html', { element: (el) => { el.setAttribute('data-federation', fed.id); el.setAttribute('lang', lang); } })
     .on('title', { element: (el) => el.setInnerContent(fed.siteName) })
-    .on('meta[name="description"]', { element: (el) => el.setAttribute('content', siteDescription(fed)) })
+    .on('meta[name="description"]', { element: (el) => el.setAttribute('content', siteDescription(fed, lang)) })
     .on('meta[name="apple-mobile-web-app-title"]', { element: (el) => el.setAttribute('content', fed.shortName) })
     .on('head', { element: (el) => { if (colors) el.append(colors, { html: true }); } })
-    .on('[data-fed="brand"]', { element: (el) => el.setInnerContent(`${esc(fed.brand[0])} <b>${esc(fed.brand[1])}</b>`, { html: true }) })
-    .on('[data-fed="copyright"]', { element: (el) => el.setInnerContent(`© ${new Date().getFullYear()} ${fed.siteName}`) })
-    .on('[data-fed="email"]', { element: (el) => { el.setAttribute('href', `mailto:${fed.email}`); el.setInnerContent(fed.email); } })
     .transform(res);
 }
 
@@ -28,7 +26,8 @@ export function manifest(c) {
     name: fed.siteName,
     short_name: fed.shortName,
     description: siteDescription(fed),
-    lang: 'es',
+    lang: DEFAULT_LANG,
+    // La raíz redirige al idioma del navegador (worker/index.js)
     start_url: '/',
     scope: '/',
     display: 'standalone',

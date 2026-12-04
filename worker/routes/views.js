@@ -5,7 +5,7 @@
 //
 // Esquema del dato (dataset voley_canarias_live):
 //   blob1 vista ("calendar" | "standings" | "match")   blob2 competición   blob3 grupo
-//   blob4 jornada   blob5 partido   blob6 interna ("1" | "0")   blob7 federación (js/federations.js)
+//   blob4 jornada   blob5 partido   blob6 interna ("1" | "0")   blob7 federación (src/shared/federations.ts)
 //   double1 = 1   index1 = competición
 // (Las visitas anteriores a varias federaciones no tienen blob7: son de la federación por defecto.)
 const VIEWS = new Set(['calendar', 'standings', 'match']);

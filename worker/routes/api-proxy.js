@@ -6,7 +6,7 @@ import { API, UA } from '../config.js';
 
 const API_PATHS = /^\/(tournaments|groups|rounds|matches)$|^\/groups\/\d+\/standings$/;
 
-/** Segundos que se reutiliza cada consulta (ver las funciones de js/api.js) */
+/** Segundos que se reutiliza cada consulta (ver src/api/queries.ts) */
 function apiTtl(path, search) {
   const q = decodeURIComponent(search);
   if (path === '/matches') {

@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- Los textos de la federación (data-fed) los personaliza el Worker según el dominio (worker/lib/branding.js) -->
+<!-- El Worker personaliza este HTML según el dominio y el idioma (worker/lib/branding.js, worker/routes/seo-pages.js):
+     data-federation, lang, título, descripción y colores. La app la pinta React en #root (src/main.tsx). -->
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -14,27 +15,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Voley Live">
   <link rel="preconnect" href="https://cdn.leverade.com">
-  <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
-  <header class="appbar">
-    <a href="/" class="brand">
-      <img src="/icons/icon.svg" alt="" width="32" height="32">
-      <span data-fed="brand">Voley Canarias <b>Live</b></span>
-    </a>
-  </header>
-  <main id="view" class="container"></main>
-  <footer class="credits">
-    <p><span data-fed="copyright">© 2026 Voley Canarias Live</span> · <button type="button" class="link-btn" popovertarget="legal">Aviso legal</button> · Datos de <a class="credit-link" href="https://clupik.com/?utm_source=voleycanariaslive&amp;utm_medium=referral&amp;utm_campaign=credits" target="_blank" rel="noopener">Clupik</a></p>
-  </footer>
-  <!-- popover: el navegador lo abre, lo cierra al tocar fuera o con Esc, sin JavaScript -->
-  <div id="legal" class="legal" popover role="dialog" aria-labelledby="legal-title">
-    <h2 id="legal-title">Aviso legal</h2>
-    <p>Proyecto personal sin ánimo de lucro, con fines formativos.</p>
-    <p>La información puede contener errores o retrasos: consulta siempre las fuentes oficiales.</p>
-    <p>Si necesitas más información escríbenos a <a data-fed="email" href="mailto:hello@voleycanariaslive.stream">hello@voleycanariaslive.stream</a>.</p>
-    <div class="legal-actions"><button type="button" class="btn" popovertarget="legal" popovertargetaction="hide">Cerrar</button></div>
-  </div>
-  <script type="module" src="/js/app.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
